@@ -6,7 +6,7 @@ name: Weather bot
 on:
   push:
     branches: [main]
-    paths: ["*.py", "config.toml", "stations.json", ".github/workflows/bot.yml"]
+    paths: ["*.py", "config.toml", "stations.json", "requirements.txt", "basemap/**", "fonts/**", ".github/workflows/bot.yml"]
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
@@ -38,11 +38,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Install Pillow for the map graphics
+        continue-on-error: true       # without it, posts go out as text only
+        run: pip install -q -r requirements.txt
       - uses: actions/cache/restore@v4
         with:
           path: state
-          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bot-state-
+          key: bot-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bot-state-v2-
       - name: Run
         id: run
         run: |
@@ -56,7 +59,7 @@ jobs:
         if: ${{ always() && env.ACTION == 'start-bot' && hashFiles('state/state.json') != '' }}
         with:
           path: state
-          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bot-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Start the next run
         if: ${{ !cancelled() && steps.run.outputs.handoff == 'true' }}
         run: gh workflow run bot.yml -f action=start-bot
