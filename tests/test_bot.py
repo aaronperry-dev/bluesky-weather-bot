@@ -69,7 +69,7 @@ def test_quality_control():
     assert "gust" not in kinds("KBOS 151254Z 36005G60KT 10SM CLR 01/M04 A2950")    # spike over a light wind
     assert "gust" not in kinds("KBOS 151254Z 36060G99KT 10SM CLR 01/M04 A2950") or \
         kinds("KBOS 151254Z 36060G99KT 10SM CLR 01/M04 A2950")["gust"].value == 60
-    assert "gust" not in kinds("KMWN 151254Z 28060G80KT 0000 FZFG M20/M20 RMK", "MWN")
+    assert "gust" not in kinds("KMWN 151254Z 28050G63KT 0000 FZFG M20/M20 RMK", "MWN")
     assert kinds("KMWN 151254Z 28087G110KT 0000 FZFG M20/M20 RMK", "MWN")["gust"].value == 110
 
 
@@ -255,7 +255,7 @@ def test_temperature_needs_neighbor_support():
 
 def test_state_thresholds():
     assert events.limit("PAFA", "cold", CFG) == -50 and events.limit("BOS", "heat", CFG) == 100
-    assert events.limit("PHX", "heat", CFG) == 112 and events.limit("MWN", "gust", CFG) == 87
+    assert events.limit("PHX", "heat", CFG) == 112 and events.limit("MWN", "gust", CFG) == 64
 
 
 @pytest.mark.parametrize("sid", ["BOS", "PASY", "PABR", "PHNL", "EYW", "CAR", "SEA", "SAN", "MWN"])
@@ -314,3 +314,10 @@ def test_units_are_imperial_first():
     assert wc.head.startswith("-") and "°F (" in wc.head and wc.detail == "Air -28°F (-33°C), sustained wind 29 mph (25 kt)"
     assert head("KBOS 151254Z 18020KT 1SM +RA BKN010 20/18 A2950 RMK P0150", "heavy_rain").head \
         == "1.50 in (38 mm) of rain within an hour"
+
+
+def test_mount_washington_hurricane_force():
+    now = "KMWN 282158Z 08071G81KT 1/16SM -PLSG FZFG BLSN VV000 M04/M04 RMK SNE05 VRY LGT GICG AND ICG"
+    assert kinds(now, "MWN")["gust"].head == "93 mph (81 kt) wind gust"
+    assert kinds("KMWN 282158Z 08064KT 0000 FZFG VV000 M04/M04", "MWN")["gust"].head == "74 mph (64 kt) sustained wind"
+    assert "gust" not in kinds("KMWN 282158Z 08063KT 0000 FZFG VV000 M04/M04", "MWN")
