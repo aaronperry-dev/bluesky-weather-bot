@@ -18,7 +18,8 @@ for st in tomllib.loads((HERE / "config.toml").read_text())["region"]["states"]:
         if p["online"]:
             name = re.sub(r"\((?:was [^)]*|asos|awos)\)|\b(?:arpt|airport)\b", " ", p["sname"], flags=re.I)
             name = re.sub(r"\s*/\s*", "/", " ".join(name.replace("_", " ").split())).strip(" -/")
-            name = old.get(p["sid"], {}).get("name") or (name.title() if name.isupper() else name)
+            name = re.sub(r"\b(afb|nas|angb|aaf|ang|mcas)\b", lambda m: m[0].upper(), name.title() if name.isupper() else name, flags=re.I)
+            name = old.get(p["sid"], {}).get("name") or name
             out[p["sid"]] = {"name": name, "state": p["state"], "tz": p["tzname"],
                              "lat": round(f["geometry"]["coordinates"][1], 3),
                              "lon": round(f["geometry"]["coordinates"][0], 3)}

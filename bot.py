@@ -23,7 +23,7 @@ from bluesky import Bluesky, LoginError
 
 HERE = Path(__file__).parent
 STATE = HERE / "state" / "state.json"
-EASTERN = ZoneInfo("America/New_York")
+SAVE = None          # folder for images in dry runs and replays
 
 
 def load_stations():
@@ -45,16 +45,22 @@ def login():
     return Bluesky(h, p)
 
 
-def summary_due(now, cfg, state):
-    loc = now.astimezone(EASTERN)
-    return cfg["daily_summary"]["enabled"] and loc.hour >= cfg["daily_summary"]["hour"] \
-        and state.get("summary_day") != f"{loc:%Y-%m-%d}"
+def draw(make, cfg):
+    """A finished image, or None if images are off or drawing fails."""
+    if not cfg["posting"].get("images", True):
+        return None
+    try:
+        import graphics
+        graphics.LAT_SPAN = cfg["posting"].get("map_height_degrees", graphics.LAT_SPAN)
+        return make(graphics)
+    except Exception as e:
+        print(f"::warning::no image: {type(e).__name__}: {e}", flush=True)
+        return None
 
 
-def scan(obs, now, cfg, stations, state, send, with_summary=False):
-    """One pass. `send(text)` delivers a post; state only advances after it succeeds."""
+def scan(obs, now, cfg, stations, state, send):
+    """One pass. `send(text, image, alt)` delivers a post; state only advances after it succeeds."""
     events.prune(state, now)
-    events.note_gusts(obs, now, cfg, state)
     p, sent = cfg["posting"], 0
     found = events.find(obs, now, cfg, state, stations)
     for e in found:
@@ -63,8 +69,11 @@ def scan(obs, now, cfg, stations, state, send, with_summary=False):
             break
         if minor and len(state["minor_times"]) >= p["max_minor_per_day"]:
             continue
-        text = events.render(e, stations, cfg)
-        send(text)
+        s = stations[e.ob.id]
+        local = e.time.astimezone(ZoneInfo(s["tz"]))
+        stamp = f"{local:%a} {local.month}/{local.day} {events.clock(e.time, s['tz'])}"
+        send(events.render(e, stations, cfg), draw(lambda g: g.event_image(e, stations, stamp), cfg),
+             events.alt_text(e, stations))
         events.mark(e, state)
         state["post_times"].append(now.isoformat())
         if minor:
@@ -72,15 +81,16 @@ def scan(obs, now, cfg, stations, state, send, with_summary=False):
         sent += 1
     if len(found) > sent:
         print(f"{len(found) - sent} event(s) held back by the post caps")
-    if with_summary:
-        if (text := events.summary(cfg, stations, state)):
-            send(text)
-        state["summary_day"] = f"{now.astimezone(EASTERN):%Y-%m-%d}"
     return sent
 
 
-def show(text):
-    print(f"\n--- would post ({len(text)} chars)\n{text}")
+def show(text, image, label="would post"):
+    pic = ""
+    if image and SAVE:
+        SAVE.mkdir(parents=True, exist_ok=True)
+        pic = f", image {len(list(SAVE.glob('*.jpg'))) + 1:03d}.jpg"
+        (SAVE / pic.split()[-1]).write_bytes(image[0])
+    print(f"\n--- {label} ({len(text)} chars{pic})\n{text}")
 
 
 def output(name):
@@ -95,13 +105,13 @@ def run_live(cfg, stations, post, watch):
     if post:
         print("Logged in to Bluesky", flush=True)
 
-    def send(text):
+    def send(text, image, alt):
         nonlocal client
         if not post:
-            return show(text)
+            return show(text, image)
         if client is None or client.stale:
             client = login()
-        print(("posted: " if client.post(text) else "already on account: ") + text.splitlines()[0], flush=True)
+        print(("posted: " if client.post(text, image, alt) else "already on account: ") + text.splitlines()[0], flush=True)
 
     def save():
         text = json.dumps(state, indent=1, sort_keys=True)
@@ -115,7 +125,7 @@ def run_live(cfg, stations, post, watch):
         now = datetime.now(timezone.utc)
         try:
             obs, src = sources.current(cfg["region"]["states"], stations, now, catch_up)
-            sent = scan(obs, now, cfg, stations, state, send, summary_due(now, cfg, state))
+            sent = scan(obs, now, cfg, stations, state, send)
             print(f"{now:%H:%MZ} {len({o.id for o in obs})} stations from {src}, {sent} post(s)", flush=True)
             failures, catch_up = 0, False
         except LoginError:
@@ -143,14 +153,14 @@ def run_replay(cfg, stations, start, hours, csv_path=None):
         obs = sources.archive(cfg["region"]["states"], stations, start, end)
     state, now, total = {}, start, 0
 
-    def send(text):
+    def send(text, image, alt):
         nonlocal total
         total += 1
-        print(f"\n=== {now:%Y-%m-%d %H:%MZ} ({len(text)} chars)\n{text}")
+        show(text, image, f"{now:%Y-%m-%d %H:%MZ}")
 
     while now <= end:
         window = [o for o in obs if now - timedelta(hours=1) <= o.time <= now]
-        scan(window, now, cfg, stations, state, send, summary_due(now, cfg, state))
+        scan(window, now, cfg, stations, state, send)
         now += timedelta(minutes=10)
     print(f"\n{total} posts from {len(obs)} reports")
     return 0
@@ -165,9 +175,14 @@ def main():
     a.add_argument("--csv", help="replay from a saved IEM file instead of downloading")
     a.add_argument("--test-post", action="store_true")
     a.add_argument("--label-bot", action="store_true")
+    a.add_argument("--images", metavar="DIR", help="save the images from a dry run or replay here")
     o = a.parse_args()
+    global SAVE
+    SAVE = Path(o.images) if o.images else None
     cfg = load_config()
     stations = load_stations()
+    if (o.replay or not o.post) and not SAVE:
+        cfg["posting"]["images"] = False         # nowhere to put them
     try:
         return dispatch(o, cfg, stations)
     except LoginError as e:

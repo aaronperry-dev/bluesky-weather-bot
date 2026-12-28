@@ -27,12 +27,13 @@ class Bluesky:
         got = self._call(f"com.atproto.repo.listRecords?repo={self.did}&collection=app.bsky.feed.post&limit=100")
         self.recent = {r["value"].get("text") for r in got.get("records", [])}
 
-    def _call(self, method, body=None):
-        head = {"Content-Type": "application/json"}
+    def _call(self, method, body=None, mime="application/json"):
+        head = {"Content-Type": mime}
         if self.token:
             head["Authorization"] = f"Bearer {self.token}"
         req = urllib.request.Request(f"{self.host}/xrpc/{method}", headers=head,
-                                     data=json.dumps(body).encode() if body is not None else None)
+                                     data=body if isinstance(body, bytes) else
+                                     json.dumps(body).encode() if body is not None else None)
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.load(r)
@@ -43,12 +44,20 @@ class Bluesky:
     def stale(self):
         return time.monotonic() - self.born > 3600      # access tokens are short-lived
 
-    def post(self, text):
-        """Returns False if this exact text is already on the account."""
+    def post(self, text, image=None, alt=""):
+        """image: (jpeg bytes, width, height). Returns False if this exact text is already on the account."""
         if text in self.recent:
             return False
         rec = {"$type": "app.bsky.feed.post", "text": text, "langs": ["en"],
                "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")}
+        if image:
+            data, w, h = image
+            try:
+                blob = self._call("com.atproto.repo.uploadBlob", data, "image/jpeg")["blob"]
+                rec["embed"] = {"$type": "app.bsky.embed.images", "images": [
+                    {"image": blob, "alt": alt[:1900], "aspectRatio": {"width": w, "height": h}}]}
+            except Exception as e:           # the report matters more than the picture
+                print(f"::warning::image upload failed, posting text only: {e}", flush=True)
         self._call("com.atproto.repo.createRecord",
                    {"repo": self.did, "collection": "app.bsky.feed.post", "record": rec})
         self.recent.add(text)

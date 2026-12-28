@@ -1,6 +1,6 @@
 """Turn observations into postable events. No network, no posting."""
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import median
 from datetime import datetime, timedelta
 import re
@@ -21,7 +21,10 @@ class Event:
     ob: object
     value: float      # bigger always means more extreme
     time: datetime
-    what: str         # "reports ..." clause
+    head: str         # what happened, first words of the post and title of the image
+    label: str        # short value for the map marker
+    detail: str = ""  # goes before the time on the second line
+    facts: list = field(default_factory=list)   # extra (LABEL, value) pairs for the image
 
     @property
     def key(self):
@@ -32,8 +35,21 @@ def compass(deg):
     return COMPASS[round(deg / 22.5) % 16]
 
 
+# Imperial first, then metric. Wind uses knots in parentheses, to match the raw report.
 def mph(kt):
-    return f"{kt * MPH:.1f} mph"
+    return f"{kt * MPH:.0f} mph"
+
+
+def wind(kt):
+    return f"{mph(kt)} ({kt} kt)"
+
+
+def temp(f):
+    return f"{f:.0f}°F ({(f - 32) / 1.8:.0f}°C)"
+
+
+def inhg(mb, fmt=".2f"):
+    return f"{mb / 33.8639:{fmt}} inHg"
 
 
 def clock(t, tz):
@@ -68,9 +84,12 @@ def hour_bin(t):
     return int((t + timedelta(minutes=10)).timestamp() // 3600)
 
 
-def _wind_text(ob):
-    g = f"G{ob.gust}" if ob.gust else ""
-    return f"wind {ob.wind}{g} kt ({mph(ob.max_wind)})"
+def _storm(ob):
+    """Wind and visibility, as post text and as image facts."""
+    gust = f" gusting {mph(ob.gust)}" if ob.gust else ""
+    knots = f"{ob.wind}{f'G{ob.gust}' if ob.gust else ''} kt"
+    return f"Wind {mph(ob.wind)}{gust} ({knots}), vis {ob.vis_text} mi, {' '.join(ob.wx)}", \
+        [("GUST" if ob.gust else "WIND", mph(ob.max_wind)), ("VIS", f"{ob.vis_text} mi")]
 
 
 def limit(sid, kind, cfg):
@@ -87,70 +106,77 @@ def detect(ob, cfg):
     lim = lambda k: limit(ob.id, k, cfg)
     out = []
 
-    def add(kind, value, what, t=None):
-        out.append(Event(kind, ob, value, t or ob.time, what))
+    def add(kind, value, head, label, detail="", facts=(), t=None):
+        out.append(Event(kind, ob, value, t or ob.time, head, label, detail, list(facts)))
 
     if on("gust") and (w := top_wind(ob, cfg)) and w[0] >= lim("gust"):
-        d = f" from {compass(w[1])}" if w[1] is not None else ""
-        label = "gust of" if ob.gust or ob.pk_wind else "sustained wind of"
-        add("gust", w[0], f"reports {label} {w[0]} kt ({mph(w[0])}){d}", w[2])
+        d = compass(w[1]) if w[1] is not None else ""
+        what = "wind gust" if ob.gust or ob.pk_wind else "sustained wind"
+        add("gust", w[0], f"{wind(w[0])} {what}", mph(w[0]), f"From {d}" if d else "",
+            [("FROM", d)] if d else [], w[2])
 
     if on("blizzard") and ev["blizzard"]["post_first_ob"] and blizzard_ob(ob, cfg):
-        add("blizzard_ob", 1, f"reports blizzard-criteria observation: {_wind_text(ob)}, "
-                              f"vis {ob.vis_text} mi, {' '.join(ob.wx)}")
+        text, facts = _storm(ob)
+        add("blizzard_ob", 1, "Blizzard criteria met", "Blizzard criteria", text, facts)
 
     if on("tornado"):
         m = re.search(r"\b(TORNADO|WATERSPOUT|FUNNEL CLOUD)\b", ob.remarks)
         if m or any("FC" in w and not w.startswith("VC") for w in ob.wx):
             name = m[1].lower() if m else ("tornado or waterspout" if "+FC" in ob.wx else "funnel cloud")
-            add("tornado", 1, f"reports {name}")
+            add("tornado", 1, f"{name.capitalize()} reported", name.capitalize())
 
     if on("hail") and any("GR" in w for w in ob.wx):
         m = re.search(r"\bGR (LESS THAN )?(\d(?: \d/\d)?|\d/\d)\b", ob.remarks)
-        add("hail", 1, "reports hail" + (f", {'<' if m[1] else ''}{m[2]} in" if m else ""))
+        size = f"{'<' if m[1] else ''}{m[2]} in " if m else ""
+        add("hail", 1, f"{size}hail".capitalize(), f"{size}hail".capitalize())
 
     snow = [w for w in ob.wx if is_snow(w)]
     if on("thundersnow") and snow and any("TS" in w and not w.startswith("VC") for w in ob.wx):
-        add("thundersnow", 1, f"reports thundersnow ({' '.join(ob.wx)}), vis {ob.vis_text or '?'} mi")
+        vis = ob.vis_text or "?"
+        add("thundersnow", 1, "Thundersnow", "Thundersnow", f"{' '.join(ob.wx)}, vis {vis} mi", [("VIS", f"{vis} mi")])
 
     if on("snow_rate") and ob.snincr and ob.snincr[0] >= lim("snow_rate"):
-        add("snow_rate", ob.snincr[0], f"reports {ob.snincr[0]} in of new snow in the past hour, "
-                                       f"{ob.snincr[1]} in on the ground")
+        rate, depth = ob.snincr
+        add("snow_rate", rate, f"{rate} in ({rate * 2.54:.0f} cm) of snow in one hour", f"{rate} in/hr",
+            f"{depth} in ({depth * 2.54:.0f} cm) on the ground",
+            [("DEPTH", f"{depth} in")])
 
     if on("heavy_snow") and ob.vis is not None and ob.vis <= lim("heavy_snow") \
             and any(w.startswith("+") for w in snow):
-        add("heavy_snow", 1, f"reports heavy snow ({' '.join(ob.wx)}), vis {ob.vis_text} mi")
+        add("heavy_snow", 1, "Heavy snow", "Heavy snow", f"{' '.join(ob.wx)}, vis {ob.vis_text} mi", [("VIS", f"{ob.vis_text} mi")])
 
     if on("ice") and ob.ice and ob.temp_f is not None and ob.temp_f <= 34:
         hrs, amt = max(ob.ice, key=lambda x: x[1])
         if amt >= lim("ice") and amt <= cfg["quality"]["max_hourly_ice"] * hrs \
                 and any(x in w for w in ob.wx for x in ("RA", "DZ", "PL", "UP")):
-            add("ice", amt, f"reports {amt:.2f} in ice accretion in the past {hrs} h")
+            add("ice", amt, f"{amt:.2f} in ({amt * 25.4:.0f} mm) of ice in {hrs} h", f"{amt:.2f} in ice")
 
     # A stuck gauge reports big totals in dry or drizzly weather, so real rain must be falling too.
     raining = any("RA" in w and (not w.startswith("-") or "TS" in w) for w in ob.wx)
     if on("heavy_rain") and ob.precip_1h and raining \
             and lim("heavy_rain") <= ob.precip_1h <= cfg["quality"]["max_hourly_precip"]:
         # P is the total since the last :5x METAR, so a SPECI covers under an hour.
-        add("heavy_rain", ob.precip_1h, f"reports {ob.precip_1h:.2f} in of precipitation within the hour")
+        add("heavy_rain", ob.precip_1h, f"{ob.precip_1h:.2f} in ({ob.precip_1h * 25.4:.0f} mm) of rain within an hour", f"{ob.precip_1h:.2f} in")
 
     if on("low_pressure") and ob.slp and ob.slp <= lim("low_pressure"):
-        add("low_pressure", -ob.slp, f"reports sea-level pressure of {ob.slp:.1f} mb")
+        add("low_pressure", -ob.slp, f"{inhg(ob.slp)} ({ob.slp:.1f} mb) sea-level pressure", inhg(ob.slp))
 
     if on("pressure_change") and ob.tendency and abs(ob.tendency) >= lim("pressure_change"):
         add("pressure_change", abs(ob.tendency),
-            f"reports pressure {'rise' if ob.tendency > 0 else 'fall'} of {abs(ob.tendency):.1f} mb in 3 h")
+            f"{inhg(abs(ob.tendency))} ({abs(ob.tendency):.1f} mb) pressure {'rise' if ob.tendency > 0 else 'fall'} in 3 h",
+            inhg(ob.tendency, "+.2f"))
 
     if ob.temp_f is not None:
         if on("cold") and ob.temp_f <= lim("cold"):
-            add("cold", -ob.temp_f, f"reports temperature of {ob.temp_f:.0f}°F")
+            add("cold", -ob.temp_f, f"{temp(ob.temp_f)} temperature", f"{ob.temp_f:.0f}°F")
         if on("heat") and ob.temp_f >= lim("heat"):
-            add("heat", ob.temp_f, f"reports temperature of {ob.temp_f:.0f}°F")
+            add("heat", ob.temp_f, f"{temp(ob.temp_f)} temperature", f"{ob.temp_f:.0f}°F")
         if on("wind_chill") and ob.wind and ob.wind * MPH >= 3 and ob.temp_f <= 50:
             wc = wind_chill(ob.temp_f, ob.wind * MPH)
             if wc <= lim("wind_chill"):
-                add("wind_chill", -wc, f"reports wind chill of {wc:.0f}°F "
-                                       f"({ob.temp_f:.0f}°F, sustained {ob.wind} kt)")
+                add("wind_chill", -wc, f"{temp(wc)} wind chill", f"{wc:.0f}°F",
+                    f"Air {temp(ob.temp_f)}, sustained wind {wind(ob.wind)}",
+                    [("AIR", f"{ob.temp_f:.0f}°F"), ("WIND", mph(ob.wind))])
     return out
 
 
@@ -191,9 +217,9 @@ def blizzard_runs(obs, cfg, state):
         start = datetime.fromisoformat(hours[sid][str(h)])
         n = int((ob.time - start).total_seconds() // 3600)
         if n >= b["verify_hours"]:
-            out.append(Event("blizzard", ob, n, ob.time,
-                             f"has verified blizzard conditions, {n}+ hours ({start:%H%M}-{ob.time:%H%M}Z). "
-                             f"Latest: {_wind_text(ob)}, vis {ob.vis_text} mi, {' '.join(ob.wx)}"))
+            text, facts = _storm(ob)
+            out.append(Event("blizzard", ob, n, ob.time, f"Verified blizzard, {n}+ hours", "Blizzard",
+                             f"Since {start:%H%M}Z. Latest: {text}", facts))
     return out
 
 
@@ -267,48 +293,27 @@ def prune(state, now):
     old = hour_bin(now) - 48
     bz = {k: {h: t for h, t in v.items() if int(h) >= old} for k, v in state.get("blizzard_hours", {}).items()}
     state["blizzard_hours"] = {k: v for k, v in bz.items() if v}
+    for k in ("gusts", "summary_day"):      # left over from the removed daily summary
+        state.pop(k, None)
     day = (now - timedelta(hours=24)).isoformat()
     for k in ("post_times", "minor_times"):
         state[k] = [t for t in state.get(k, []) if t >= day]
 
 
 def render(event, stations, cfg):
-    """Post text, at most 300 characters."""
-    ob, p = event.ob, cfg["posting"]
-    s = stations[ob.id]
-    head = f"{s['name'].upper()}, {s['state']} ({ob.id}) {event.what} at {clock(event.time, s['tz'])}"
-    if event.kind == "blizzard":
-        head = f"{s['name'].upper()}, {s['state']} ({ob.id}) {event.what}"
-    room = 300 - len(head) - 2
-    parts = [head]
-    if p["include_metar"] and room > 40:
-        parts.append(ob.raw if len(ob.raw) <= room else ob.raw[:room - 1].rsplit(" ", 1)[0] + "…")
-    return "\n\n".join(parts)
+    """Post text: headline, details and time, then the raw report. At most 300 characters."""
+    ob, s = event.ob, stations[event.ob.id]
+    title = f"{event.head}: {s['name']}, {s['state']} ({ob.id})"
+    when = clock(event.time, s["tz"])
+    texts = [f"{title}\n{event.detail + ' at ' if event.detail else 'At '}{when}", f"{title}\nAt {when}", title]
+    for head in texts:                  # shorten our own words before touching the report
+        if len(head) + 2 + len(ob.raw) <= 300:
+            return f"{head}\n\n{ob.raw}"
+    room = 300 - len(title) - 2
+    return f"{title}\n\n{ob.raw[:room - 1].rsplit(' ', 1)[0]}…"
 
 
-def note_gusts(obs, now, cfg, state):
-    """Keep each station's strong gusts by hour, so the daily list needs no extra download."""
-    log = state.setdefault("gusts", {})
-    for ob in obs:
-        w = top_wind(ob, cfg)
-        if w and w[0] >= cfg["daily_summary"]["min_gust"] and w[2] <= now and ob.id not in cfg["region"]["exclude"]:
-            hours, h = log.setdefault(ob.id, {}), str(int(w[2].timestamp() // 3600))
-            hours[h] = max(hours.get(h, 0), w[0])
-    old = int(now.timestamp() // 3600) - 24
-    log = {s: {h: g for h, g in v.items() if int(h) >= old} for s, v in log.items()}
-    state["gusts"] = {s: v for s, v in log.items() if v}
-
-
-def summary(cfg, stations, state):
-    """Top gusts of the past 24 h, or None on a quiet day."""
-    best = {s: max(v.values()) for s, v in state.get("gusts", {}).items() if s in stations}
-    if not any(s not in cfg["stations"] for s in best):
-        return None
-    lines = ["Highest US wind gusts, past 24 hours:", ""]
-    for sid, kt in sorted(best.items(), key=lambda x: -x[1])[:cfg["daily_summary"]["top"]]:
-        s = stations[sid]
-        line = f"{s['name']}, {s['state']} ({sid}): {kt} kt ({mph(kt)})"
-        if len("\n".join(lines + [line])) > 300:
-            break
-        lines.append(line)
-    return "\n".join(lines)
+def alt_text(event, stations):
+    s = stations[event.ob.id]
+    return (f"Map centered on {s['name']}, {s['state']}, marked {event.label}. {event.head}"
+            f"{', ' + event.detail if event.detail else ''}, {clock(event.time, s['tz'])}. Raw report: {event.ob.raw}")

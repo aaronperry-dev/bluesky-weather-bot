@@ -1,11 +1,18 @@
 # Weather extremes bot
 
 Scans ASOS/AWOS reports from about 2,670 stations in all 50 states and posts the notable ones to Bluesky.
-Runs on GitHub Actions with no server. Python standard library only.
+Runs on GitHub Actions with no server. Python with Pillow for the graphics.
 
-    MARTHA'S VINEYARD, MA (MVY) reports gust of 51 kt (58.7 mph) from NE at 2:03 PM EST (1903Z)
+    59 mph (51 kt) wind gust: Martha's Vineyard, MA (MVY)
+    From NE at 2:03 PM EST (1903Z)
 
-    KMVY 281905Z 07031G51KT 1 3/4SM R24/6000VP6000FT RA BR OVC005 11/11 A2950 RMK AO2 PK WND 05051/1903 ...
+    KMVY 281905Z 07031G51KT 1 3/4SM R24/6000VP6000FT RA BR OVC005 11/11 A2950 RMK AO2 PK WND 05051/1903 P0001 T01110106 $
+
+Posts give imperial units first, with metric in parentheses (knots for wind, to match the METAR). Thresholds in
+`config.toml` stay in the units METARs use: kt, mb, inches and °F.
+
+Every alert carries the raw METAR in the post and a location map. The graphics
+follow the NWS GYX alert email design. If an image can't be drawn or uploaded, the post still goes out as text.
 
 ## Setup
 
@@ -29,7 +36,7 @@ Defaults, all in `config.toml`:
 
 | Event | Posts when | Posts again |
 |---|---|---|
-| Wind gust | 50 kt (gust or PK WND); 60 kt in Alaska; 87 kt / 100 mph at MWN | 5 kt higher, or after 12 h |
+| Wind gust | 58 mph / 50 kt (gust or PK WND); 69 mph / 60 kt in Alaska; 100 mph / 87 kt at MWN | 5 kt (6 mph) higher, or after 12 h |
 | Blizzard | first qualifying report, then verified at 3 h | every 3 h more |
 | Tornado, waterspout, funnel cloud | any report | after 2 h |
 | Hail | GR | after 3 h |
@@ -38,17 +45,16 @@ Defaults, all in `config.toml`:
 | Heavy snow (off by default) | +SN, visibility 1/4 mi or less | after 12 h |
 | Ice accretion | 0.25 in (I1/I3/I6) | 0.25 in more, or after 12 h |
 | Heavy rain | 1.00 in within the hour | 0.50 in more, or after 3 h |
-| Sea-level pressure | 970 mb or lower; 950 in Alaska | 4 mb lower, or after 24 h |
-| Pressure change | 12 mb in 3 h, up or down | 3 mb more, or after 12 h |
+| Sea-level pressure | 28.64 inHg / 970 mb or lower; 28.05 / 950 in Alaska | 0.12 inHg / 4 mb lower, or after 24 h |
+| Pressure change | 0.35 inHg / 12 mb in 3 h, up or down | 0.09 inHg / 3 mb more, or after 12 h |
 | Cold / wind chill / heat | -25F / -45F / 112F; Alaska -50F / -65F; northern states 100F heat | 5 / 10 / 2 degrees, or after 18 h |
-| Daily top gusts | about 9 PM Eastern, if any reached 50 kt | daily |
 
 **Blizzard rule.** Wind or gust of 35 mph or more, visibility 1/4 mi or less, and SN/BLSN/SG (DRSN does not count).
 Verified means a qualifying report in every clock hour and at least 3 hours from first to last. That is stricter than the
 New England Blizzard Atlas, which counts 3 consecutive clock hours. It is an automated check, not NWS verification.
 AWOS sites without a present-weather sensor cannot trigger it.
 
-**Quality control.** Ignored: winds over 90 kt and gusts more than 45 kt above the sustained wind (MWN exempt);
+**Quality control.** Ignored: winds over 104 mph (90 kt) and gusts more than 52 mph (45 kt) above the sustained wind (MWN exempt);
 temperatures more than 30F from the median of stations within 150 km; big rain totals without real rain falling;
 impossible ice totals.
 
@@ -61,9 +67,10 @@ breaks. At startup it reads the past 4 hours, and it posts anything up to 3 hour
 
 ## Try it on a past storm
 
-    python3 bot.py --replay 2022-01-29 --hours 36
+    pip install -r requirements.txt
+    python3 bot.py --replay 2022-01-29 --hours 36 --images out
 
-Prints every post it would have made. Good for tuning thresholds. Nothing is sent.
+Prints every post it would have made and saves the images in `out`. Good for tuning thresholds. Nothing is sent.
 
 ## Other regions
 
@@ -74,3 +81,9 @@ Per-state and per-station thresholds go under `[states.XX]` and `[stations.XXX]`
 
 - [Aviation Weather Center](https://aviationweather.gov/data/api/) METAR cache for the 2-minute scans
 - [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) for the 4-hour catch-up at startup, and as backup
+- Map background: elevation from [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/); coast, lakes, borders
+  and interstates from [Natural Earth](https://www.naturalearthdata.com/); counties from the US Census Bureau via us-atlas;
+  towns from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Rebuild with `tools/build_basemap.py`.
+- Font: Inter (SIL Open Font License, see `fonts/INTER-LICENSE.txt`)
+
+To turn images off, set `images = false` in `config.toml`. To zoom, change `map_height_degrees` there; smaller is closer.

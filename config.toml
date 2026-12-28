@@ -16,14 +16,15 @@ max_minor_per_day = 40      # of those, at most this many from the "minor" kinds
                             # big storm never uses up the day before its peak
 minor = ["blizzard_ob", "heavy_snow", "pressure_change", "wind_chill"]
 max_age_minutes = 180       # never post an observation older than this
-include_metar = true
+images = true               # map graphic on every post
+map_height_degrees = 1.9    # degrees of latitude shown; smaller zooms in
 
 # value    = post at or beyond this
 # step     = inside the cooldown, post again only if it beats the last post by this much
 # cooldown = hours
 [events.gust]
 enabled = true
-value = 50              # kt
+value = 50              # kt (58 mph); posts show mph first
 step = 5
 cooldown = 12
 
@@ -101,14 +102,8 @@ value = 112
 step = 2
 cooldown = 18
 
-[daily_summary]         # top gusts of the past 24 h, nationwide
-enabled = true
-hour = 21               # first scan at or after this hour, US Eastern
-min_gust = 50           # kt; skipped on quiet days (stations under [stations.*] don't count)
-top = 6
-
 [quality]               # same limits as the atlas
-max_wind = 90           # kt; anything higher is treated as spurious
+max_wind = 90           # kt (104 mph); anything higher is treated as spurious
 max_gust_spread = 45    # kt above the sustained wind
 max_temp_departure = 30 # F from the median of nearby stations
 neighbor_km = 150

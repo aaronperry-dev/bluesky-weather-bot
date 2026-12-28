@@ -1626,7 +1626,7 @@
 "ADW": {
 "lat": 38.811,
 "lon": -76.867,
-"name": "Andrews Afb",
+"name": "Andrews AFB",
 "state": "MD",
 "tz": "America/New_York"
 },
@@ -1654,7 +1654,7 @@
 "AEX": {
 "lat": 31.335,
 "lon": -92.559,
-"name": "Alexandria Intl/England Afb",
+"name": "Alexandria Intl/England AFB",
 "state": "LA",
 "tz": "America/Chicago"
 },
@@ -2067,7 +2067,7 @@
 "APG": {
 "lat": 39.466,
 "lon": -76.169,
-"name": "Phillips Aaf/Aberdn",
+"name": "Phillips AAF/Aberdn",
 "state": "MD",
 "tz": "America/New_York"
 },
@@ -2487,7 +2487,7 @@
 "BAB": {
 "lat": 39.136,
 "lon": -121.437,
-"name": "Beale Afb/Marysvile",
+"name": "Beale AFB/Marysvile",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -2501,7 +2501,7 @@
 "BAD": {
 "lat": 32.502,
 "lon": -93.663,
-"name": "Barksdale Afb",
+"name": "Barksdale AFB",
 "state": "LA",
 "tz": "America/Chicago"
 },
@@ -2879,7 +2879,7 @@
 "BIX": {
 "lat": 30.41,
 "lon": -88.924,
-"name": "Keesler Afb/Biloxi",
+"name": "Keesler AFB/Biloxi",
 "state": "MS",
 "tz": "America/Chicago"
 },
@@ -2928,7 +2928,7 @@
 "BKF": {
 "lat": 39.702,
 "lon": -104.752,
-"name": "Buckley Angb/Denver",
+"name": "Buckley ANGB/Denver",
 "state": "CO",
 "tz": "America/Denver"
 },
@@ -3593,7 +3593,7 @@
 "CBM": {
 "lat": 33.644,
 "lon": -88.444,
-"name": "Columbus Afb",
+"name": "Columbus AFB",
 "state": "MS",
 "tz": "America/Chicago"
 },
@@ -4083,7 +4083,7 @@
 "CMY": {
 "lat": 43.958,
 "lon": -90.738,
-"name": "Sparta/Mccoy Aaf",
+"name": "Sparta/Mccoy AAF",
 "state": "WI",
 "tz": "America/Chicago"
 },
@@ -4167,7 +4167,7 @@
 "COF": {
 "lat": 28.235,
 "lon": -80.61,
-"name": "Patrick Afb/Cocoa B",
+"name": "Patrick AFB/Cocoa B",
 "state": "FL",
 "tz": "America/New_York"
 },
@@ -4510,7 +4510,7 @@
 "CVS": {
 "lat": 34.383,
 "lon": -103.322,
-"name": "Cannon Afb/Clovis",
+"name": "Cannon AFB/Clovis",
 "state": "NM",
 "tz": "America/Denver"
 },
@@ -4615,7 +4615,7 @@
 "CYS": {
 "lat": 41.156,
 "lon": -104.811,
-"name": "Cheyenne/Warren Afb",
+"name": "Cheyenne/Warren AFB",
 "state": "WY",
 "tz": "America/Denver"
 },
@@ -4944,7 +4944,7 @@
 "DLF": {
 "lat": 29.36,
 "lon": -100.778,
-"name": "Laughlin Afb",
+"name": "Laughlin AFB",
 "state": "TX",
 "tz": "America/Chicago"
 },
@@ -4993,7 +4993,7 @@
 "DMA": {
 "lat": 32.166,
 "lon": -110.883,
-"name": "Davis-Monthan Afb",
+"name": "Davis-Monthan AFB",
 "state": "AZ",
 "tz": "America/Phoenix"
 },
@@ -5063,7 +5063,7 @@
 "DOV": {
 "lat": 39.13,
 "lon": -75.466,
-"name": "Dover Afb",
+"name": "Dover AFB",
 "state": "DE",
 "tz": "America/New_York"
 },
@@ -5364,7 +5364,7 @@
 "DYS": {
 "lat": 32.421,
 "lon": -99.855,
-"name": "Dyess Afb/Abilene",
+"name": "Dyess AFB/Abilene",
 "state": "TX",
 "tz": "America/Chicago"
 },
@@ -5567,7 +5567,7 @@
 "EDW": {
 "lat": 34.905,
 "lon": -117.884,
-"name": "Edwards Afb",
+"name": "Edwards AFB",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -5819,7 +5819,7 @@
 "END": {
 "lat": 36.339,
 "lon": -97.916,
-"name": "Vance Afb/Enid",
+"name": "Vance AFB/Enid",
 "state": "OK",
 "tz": "America/Chicago"
 },
@@ -7058,7 +7058,7 @@
 "GFA": {
 "lat": 47.505,
 "lon": -111.187,
-"name": "Malmstrom Afb",
+"name": "Malmstrom AFB",
 "state": "MT",
 "tz": "America/Denver"
 },
@@ -7394,7 +7394,7 @@
 "GRF": {
 "lat": 47.08,
 "lon": -122.58,
-"name": "Fort Lewis/Gray Aaf",
+"name": "Fort Lewis/Gray AAF",
 "state": "WA",
 "tz": "America/Los_Angeles"
 },
@@ -7408,7 +7408,7 @@
 "GRK": {
 "lat": 31.07,
 "lon": -97.83,
-"name": "Fort Hood/Gray Aaf",
+"name": "Fort Hood/Gray AAF",
 "state": "TX",
 "tz": "America/Chicago"
 },
@@ -7436,7 +7436,7 @@
 "GSB": {
 "lat": 35.339,
 "lon": -77.961,
-"name": "Seymour-Johnson Afb",
+"name": "Seymour-Johnson AFB",
 "state": "NC",
 "tz": "America/New_York"
 },
@@ -7520,7 +7520,7 @@
 "GUS": {
 "lat": 40.648,
 "lon": -86.152,
-"name": "Grissom Afb/Peru",
+"name": "Grissom AFB/Peru",
 "state": "IN",
 "tz": "America/Indiana/Indianapolis"
 },
@@ -7849,7 +7849,7 @@
 "HFF": {
 "lat": 35.037,
 "lon": -79.497,
-"name": "Mackall Aaf",
+"name": "Mackall AAF",
 "state": "NC",
 "tz": "America/New_York"
 },
@@ -7926,7 +7926,7 @@
 "HIF": {
 "lat": 41.124,
 "lon": -111.973,
-"name": "Hill Afb/Ogden",
+"name": "Hill AFB/Ogden",
 "state": "UT",
 "tz": "America/Denver"
 },
@@ -8010,7 +8010,7 @@
 "HLR": {
 "lat": 31.139,
 "lon": -97.715,
-"name": "Ft Hood Aaf/Killeen",
+"name": "Ft Hood AAF/Killeen",
 "state": "TX",
 "tz": "America/Chicago"
 },
@@ -8024,7 +8024,7 @@
 "HMN": {
 "lat": 32.852,
 "lon": -106.109,
-"name": "Holloman Afb",
+"name": "Holloman AFB",
 "state": "NM",
 "tz": "America/Denver"
 },
@@ -8101,7 +8101,7 @@
 "HOP": {
 "lat": 36.669,
 "lon": -87.496,
-"name": "Fort Campbell (Aaf)",
+"name": "Fort Campbell (AAF)",
 "state": "KY",
 "tz": "America/Chicago"
 },
@@ -8269,7 +8269,7 @@
 "HST": {
 "lat": 25.488,
 "lon": -80.384,
-"name": "Homestead Afb",
+"name": "Homestead AFB",
 "state": "FL",
 "tz": "America/New_York"
 },
@@ -8577,7 +8577,7 @@
 "IAB": {
 "lat": 37.623,
 "lon": -97.267,
-"name": "Mcconnell Afb",
+"name": "Mcconnell AFB",
 "state": "KS",
 "tz": "America/Chicago"
 },
@@ -8976,7 +8976,7 @@
 "IWA": {
 "lat": 33.308,
 "lon": -111.656,
-"name": "Williams Afb/Chandl",
+"name": "Williams AFB/Chandl",
 "state": "AZ",
 "tz": "America/Phoenix"
 },
@@ -9627,7 +9627,7 @@
 "LCK": {
 "lat": 39.814,
 "lon": -82.928,
-"name": "Rickenbacker Ang",
+"name": "Rickenbacker ANG",
 "state": "OH",
 "tz": "America/New_York"
 },
@@ -9683,7 +9683,7 @@
 "LFI": {
 "lat": 37.083,
 "lon": -76.361,
-"name": "Langley Afb/Hampton",
+"name": "Langley AFB/Hampton",
 "state": "VA",
 "tz": "America/New_York"
 },
@@ -10033,7 +10033,7 @@
 "LRF": {
 "lat": 34.917,
 "lon": -92.147,
-"name": "Little Rock Afb",
+"name": "Little Rock AFB",
 "state": "AR",
 "tz": "America/Chicago"
 },
@@ -10089,14 +10089,14 @@
 "LSV": {
 "lat": 36.236,
 "lon": -115.034,
-"name": "Nellis Afb",
+"name": "Nellis AFB",
 "state": "NV",
 "tz": "America/Los_Angeles"
 },
 "LTS": {
 "lat": 34.667,
 "lon": -99.267,
-"name": "Altus Afb",
+"name": "Altus AFB",
 "state": "OK",
 "tz": "America/Chicago"
 },
@@ -10117,7 +10117,7 @@
 "LUF": {
 "lat": 33.535,
 "lon": -112.383,
-"name": "Luke Afb/Phoenix",
+"name": "Luke AFB/Phoenix",
 "state": "AZ",
 "tz": "America/Phoenix"
 },
@@ -10537,7 +10537,7 @@
 "MCF": {
 "lat": 27.85,
 "lon": -82.52,
-"name": "Macdill Afb/Tampa",
+"name": "Macdill AFB/Tampa",
 "state": "FL",
 "tz": "America/New_York"
 },
@@ -10740,7 +10740,7 @@
 "MGE": {
 "lat": 33.915,
 "lon": -84.516,
-"name": "Dobbins Afb/Mariett",
+"name": "Dobbins AFB/Mariett",
 "state": "GA",
 "tz": "America/New_York"
 },
@@ -10859,7 +10859,7 @@
 "MIB": {
 "lat": 48.416,
 "lon": -101.358,
-"name": "Minot Afb",
+"name": "Minot AFB",
 "state": "ND",
 "tz": "America/Chicago"
 },
@@ -11104,7 +11104,7 @@
 "MMT": {
 "lat": 33.92,
 "lon": -80.8,
-"name": "Mcentire Ang Base",
+"name": "Mcentire ANG Base",
 "state": "SC",
 "tz": "America/New_York"
 },
@@ -11398,7 +11398,7 @@
 "MTC": {
 "lat": 42.608,
 "lon": -82.835,
-"name": "Selfridge Angb",
+"name": "Selfridge ANGB",
 "state": "MI",
 "tz": "America/Detroit"
 },
@@ -11461,14 +11461,14 @@
 "MUI": {
 "lat": 40.435,
 "lon": -76.569,
-"name": "Muir Aaf/Indiantown",
+"name": "Muir AAF/Indiantown",
 "state": "PA",
 "tz": "America/New_York"
 },
 "MUO": {
 "lat": 43.044,
 "lon": -115.872,
-"name": "Mountain Home Afb",
+"name": "Mountain Home AFB",
 "state": "ID",
 "tz": "America/Boise"
 },
@@ -11587,7 +11587,7 @@
 "MXF": {
 "lat": 32.383,
 "lon": -86.366,
-"name": "Maxwell Afb/Montgom",
+"name": "Maxwell AFB/Montgom",
 "state": "AL",
 "tz": "America/Chicago"
 },
@@ -11734,14 +11734,14 @@
 "NBC": {
 "lat": 32.477,
 "lon": -80.723,
-"name": "Beaufort Mcas",
+"name": "Beaufort MCAS",
 "state": "SC",
 "tz": "America/New_York"
 },
 "NBG": {
 "lat": 29.825,
 "lon": -90.035,
-"name": "New Orleans Nas",
+"name": "New Orleans NAS",
 "state": "LA",
 "tz": "America/Chicago"
 },
@@ -11762,7 +11762,7 @@
 "NCA": {
 "lat": 34.708,
 "lon": -77.44,
-"name": "New River Mcas",
+"name": "New River MCAS",
 "state": "NC",
 "tz": "America/New_York"
 },
@@ -11776,7 +11776,7 @@
 "NEL": {
 "lat": 40.033,
 "lon": -74.354,
-"name": "Lakehurst Nas",
+"name": "Lakehurst NAS",
 "state": "NJ",
 "tz": "America/New_York"
 },
@@ -11804,7 +11804,7 @@
 "NFG": {
 "lat": 33.301,
 "lon": -117.355,
-"name": "Camp Pendleton Mcas",
+"name": "Camp Pendleton MCAS",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -11818,28 +11818,28 @@
 "NFL": {
 "lat": 39.417,
 "lon": -118.701,
-"name": "Fallon Nas",
+"name": "Fallon NAS",
 "state": "NV",
 "tz": "America/Los_Angeles"
 },
 "NFW": {
 "lat": 32.781,
 "lon": -97.436,
-"name": "Fort Worth Nas",
+"name": "Fort Worth NAS",
 "state": "TX",
 "tz": "America/Chicago"
 },
 "NGP": {
 "lat": 27.693,
 "lon": -97.291,
-"name": "Corpus Christi Nas",
+"name": "Corpus Christi NAS",
 "state": "TX",
 "tz": "America/Chicago"
 },
 "NGU": {
 "lat": 36.938,
 "lon": -76.289,
-"name": "Norfolk Nas/Chamber",
+"name": "Norfolk NAS/Chamber",
 "state": "VA",
 "tz": "America/New_York"
 },
@@ -11853,28 +11853,28 @@
 "NHK": {
 "lat": 38.286,
 "lon": -76.412,
-"name": "Patuxent River Nas",
+"name": "Patuxent River NAS",
 "state": "MD",
 "tz": "America/New_York"
 },
 "NID": {
 "lat": 35.685,
 "lon": -117.692,
-"name": "China Lake (Naf)",
+"name": "China Lake (NAF)",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
 "NIP": {
 "lat": 30.234,
 "lon": -81.675,
-"name": "Jacksonville Nas",
+"name": "Jacksonville NAS",
 "state": "FL",
 "tz": "America/New_York"
 },
 "NJK": {
 "lat": 32.829,
 "lon": -115.672,
-"name": "El Centro Naf",
+"name": "El Centro NAF",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -11895,28 +11895,28 @@
 "NKT": {
 "lat": 34.9,
 "lon": -76.88,
-"name": "Cherry Point Mcas",
+"name": "Cherry Point MCAS",
 "state": "NC",
 "tz": "America/New_York"
 },
 "NKX": {
 "lat": 32.864,
 "lon": -117.137,
-"name": "Miramar Nas",
+"name": "Miramar NAS",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
 "NLC": {
 "lat": 36.333,
 "lon": -119.952,
-"name": "Lemoore Nas/Reeves",
+"name": "Lemoore NAS/Reeves",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
 "NMM": {
 "lat": 32.552,
 "lon": -88.556,
-"name": "Meridian Nas/Mccain",
+"name": "Meridian NAS/Mccain",
 "state": "MS",
 "tz": "America/Chicago"
 },
@@ -11951,28 +11951,28 @@
 "NPA": {
 "lat": 30.353,
 "lon": -87.318,
-"name": "Pensacola Nas",
+"name": "Pensacola NAS",
 "state": "FL",
 "tz": "America/Chicago"
 },
 "NQA": {
 "lat": 35.357,
 "lon": -89.87,
-"name": "Memphis Nas",
+"name": "Memphis NAS",
 "state": "TN",
 "tz": "America/Chicago"
 },
 "NQI": {
 "lat": 27.507,
 "lon": -97.81,
-"name": "Kingsville Nas",
+"name": "Kingsville NAS",
 "state": "TX",
 "tz": "America/Chicago"
 },
 "NQX": {
 "lat": 24.576,
 "lon": -81.689,
-"name": "Key West Nas",
+"name": "Key West NAS",
 "state": "FL",
 "tz": "America/New_York"
 },
@@ -12007,7 +12007,7 @@
 "NSE": {
 "lat": 30.724,
 "lon": -87.022,
-"name": "Whiting Fld Nas-N.",
+"name": "Whiting Fld NAS-N.",
 "state": "FL",
 "tz": "America/Chicago"
 },
@@ -12028,7 +12028,7 @@
 "NTU": {
 "lat": 36.821,
 "lon": -76.034,
-"name": "Oceana Nas/Soucek",
+"name": "Oceana NAS/Soucek",
 "state": "VA",
 "tz": "America/New_York"
 },
@@ -12049,14 +12049,14 @@
 "NUQ": {
 "lat": 37.406,
 "lon": -122.049,
-"name": "Moffett Nas/Mtn Vie",
+"name": "Moffett NAS/Mtn Vie",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
 "NUW": {
 "lat": 48.352,
 "lon": -122.656,
-"name": "Whidbey Island Nas",
+"name": "Whidbey Island NAS",
 "state": "WA",
 "tz": "America/Los_Angeles"
 },
@@ -12105,14 +12105,14 @@
 "NYL": {
 "lat": 32.657,
 "lon": -114.606,
-"name": "Yuma Mcas",
+"name": "Yuma MCAS",
 "state": "AZ",
 "tz": "America/Phoenix"
 },
 "NZY": {
 "lat": 32.692,
 "lon": -117.21,
-"name": "North Island Nas",
+"name": "North Island NAS",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -12266,7 +12266,7 @@
 "OFF": {
 "lat": 41.118,
 "lon": -95.912,
-"name": "Offutt Afb/Belle",
+"name": "Offutt AFB/Belle",
 "state": "NE",
 "tz": "America/Chicago"
 },
@@ -12833,7 +12833,7 @@
 "OZR": {
 "lat": 31.276,
 "lon": -85.713,
-"name": "Cairns Aaf/Ozark",
+"name": "Cairns AAF/Ozark",
 "state": "AL",
 "tz": "America/Chicago"
 },
@@ -12987,7 +12987,7 @@
 "PABI": {
 "lat": 63.995,
 "lon": -145.718,
-"name": "Ft.Greely/Allen Aaf",
+"name": "Ft.Greely/Allen AAF",
 "state": "AK",
 "tz": "America/Anchorage"
 },
@@ -13134,7 +13134,7 @@
 "PAED": {
 "lat": 61.251,
 "lon": -149.806,
-"name": "Elmendorf Afb",
+"name": "Elmendorf AFB",
 "state": "AK",
 "tz": "America/Anchorage"
 },
@@ -13155,7 +13155,7 @@
 "PAEI": {
 "lat": 64.666,
 "lon": -147.101,
-"name": "Eielson Afb",
+"name": "Eielson AFB",
 "state": "AK",
 "tz": "America/Anchorage"
 },
@@ -13190,7 +13190,7 @@
 "PAFB": {
 "lat": 64.838,
 "lon": -147.614,
-"name": "Wainwright Aaf",
+"name": "Wainwright AAF",
 "state": "AK",
 "tz": "America/Anchorage"
 },
@@ -13533,7 +13533,7 @@
 "PAM": {
 "lat": 30.07,
 "lon": -85.575,
-"name": "Tyndall Afb",
+"name": "Tyndall AFB",
 "state": "FL",
 "tz": "America/Chicago"
 },
@@ -13897,7 +13897,7 @@
 "PASY": {
 "lat": 52.714,
 "lon": 174.117,
-"name": "Shemya Afb",
+"name": "Shemya AFB",
 "state": "AK",
 "tz": "America/Adak"
 },
@@ -14352,7 +14352,7 @@
 "PHHI": {
 "lat": 21.478,
 "lon": -158.044,
-"name": "Wheeler Afb/Oahu",
+"name": "Wheeler AFB/Oahu",
 "state": "HI",
 "tz": "Pacific/Honolulu"
 },
@@ -14401,7 +14401,7 @@
 "PHNG": {
 "lat": 21.451,
 "lon": -157.763,
-"name": "Kaneohe Mcas/Oahu",
+"name": "Kaneohe MCAS/Oahu",
 "state": "HI",
 "tz": "Pacific/Honolulu"
 },
@@ -14436,7 +14436,7 @@
 "PHSF": {
 "lat": 19.76,
 "lon": -155.554,
-"name": "Bradshaw Aaf/Hawaii",
+"name": "Bradshaw AAF/Hawaii",
 "state": "HI",
 "tz": "Pacific/Honolulu"
 },
@@ -14667,7 +14667,7 @@
 "POB": {
 "lat": 35.171,
 "lon": -79.014,
-"name": "Pope Afb",
+"name": "Pope AFB",
 "state": "NC",
 "tz": "America/New_York"
 },
@@ -15185,7 +15185,7 @@
 "RCA": {
 "lat": 44.145,
 "lon": -103.104,
-"name": "Ellsworth Afb",
+"name": "Ellsworth AFB",
 "state": "SD",
 "tz": "America/Denver"
 },
@@ -15262,7 +15262,7 @@
 "RDR": {
 "lat": 47.961,
 "lon": -97.401,
-"name": "Grand Forks Afb",
+"name": "Grand Forks AFB",
 "state": "ND",
 "tz": "America/Chicago"
 },
@@ -15367,7 +15367,7 @@
 "RIV": {
 "lat": 33.9,
 "lon": -117.25,
-"name": "March Afb/Riverside",
+"name": "March AFB/Riverside",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -15458,7 +15458,7 @@
 "RND": {
 "lat": 29.53,
 "lon": -98.28,
-"name": "Randolph Afb",
+"name": "Randolph AFB",
 "state": "TX",
 "tz": "America/Chicago"
 },
@@ -15955,7 +15955,7 @@
 "SAW": {
 "lat": 46.354,
 "lon": -87.395,
-"name": "Gwinn/Sawyer Afb",
+"name": "Gwinn/Sawyer AFB",
 "state": "MI",
 "tz": "America/Detroit"
 },
@@ -16382,14 +16382,14 @@
 "SKA": {
 "lat": 47.615,
 "lon": -117.656,
-"name": "Fairchild Afb",
+"name": "Fairchild AFB",
 "state": "WA",
 "tz": "America/Los_Angeles"
 },
 "SKF": {
 "lat": 29.384,
 "lon": -98.581,
-"name": "Kelly Afb",
+"name": "Kelly AFB",
 "state": "TX",
 "tz": "America/Chicago"
 },
@@ -16431,7 +16431,7 @@
 "SLI": {
 "lat": 33.79,
 "lon": -118.052,
-"name": "Los Alamitos Aaf",
+"name": "Los Alamitos AAF",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -16725,7 +16725,7 @@
 "SSC": {
 "lat": 33.97,
 "lon": -80.47,
-"name": "Shaw Afb/Sumter",
+"name": "Shaw AFB/Sumter",
 "state": "SC",
 "tz": "America/New_York"
 },
@@ -16851,7 +16851,7 @@
 "SUU": {
 "lat": 38.263,
 "lon": -121.927,
-"name": "Travis Afb/Fairfld",
+"name": "Travis AFB/Fairfld",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -16900,7 +16900,7 @@
 "SVN": {
 "lat": 32.01,
 "lon": -81.146,
-"name": "Hunter (Aaf)",
+"name": "Hunter (AAF)",
 "state": "GA",
 "tz": "America/New_York"
 },
@@ -16998,7 +16998,7 @@
 "SZL": {
 "lat": 38.73,
 "lon": -93.548,
-"name": "Whiteman Afb",
+"name": "Whiteman AFB",
 "state": "MO",
 "tz": "America/Chicago"
 },
@@ -17145,7 +17145,7 @@
 "TCM": {
 "lat": 47.138,
 "lon": -122.477,
-"name": "Mc Chord Afb/Tacoma",
+"name": "Mc Chord AFB/Tacoma",
 "state": "WA",
 "tz": "America/Los_Angeles"
 },
@@ -17243,7 +17243,7 @@
 "TIK": {
 "lat": 35.415,
 "lon": -97.387,
-"name": "Tinker Afb",
+"name": "Tinker AFB",
 "state": "OK",
 "tz": "America/Chicago"
 },
@@ -17957,7 +17957,7 @@
 "VAD": {
 "lat": 30.968,
 "lon": -83.193,
-"name": "Moody Afb/Valdosta",
+"name": "Moody AFB/Valdosta",
 "state": "GA",
 "tz": "America/New_York"
 },
@@ -17978,7 +17978,7 @@
 "VBG": {
 "lat": 34.73,
 "lon": -120.577,
-"name": "Vandenberg Afb",
+"name": "Vandenberg AFB",
 "state": "CA",
 "tz": "America/Los_Angeles"
 },
@@ -18174,7 +18174,7 @@
 "VPS": {
 "lat": 30.483,
 "lon": -86.525,
-"name": "Eglin Afb/Valparais",
+"name": "Eglin AFB/Valparais",
 "state": "FL",
 "tz": "America/Chicago"
 },
@@ -18419,14 +18419,14 @@
 "WRB": {
 "lat": 32.64,
 "lon": -83.592,
-"name": "Warner Robins Afb",
+"name": "Warner Robins AFB",
 "state": "GA",
 "tz": "America/New_York"
 },
 "WRI": {
 "lat": 40.016,
 "lon": -74.592,
-"name": "Mcguire Afb",
+"name": "Mcguire AFB",
 "state": "NJ",
 "tz": "America/New_York"
 },

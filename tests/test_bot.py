@@ -8,6 +8,7 @@ import pytest
 
 import bot
 import events
+import graphics
 import sources
 from bluesky import Bluesky, LoginError
 from metar import parse
@@ -32,7 +33,7 @@ def test_reference_report():
     o = parse(MVY, "MVY", datetime(2026, 12, 28, 19, 5, tzinfo=U))
     e, = events.detect(o, CFG)
     text = events.render(e, ST, CFG)
-    assert text.startswith("MARTHA'S VINEYARD, MA (MVY) reports gust of 51 kt (58.7 mph) from NE at 2:03 PM EST (1903Z)")
+    assert text == ("59 mph (51 kt) wind gust: Martha's Vineyard, MA (MVY)\nFrom NE at 2:03 PM EST (1903Z)\n\n" + MVY)
     assert text.endswith(MVY) and "#" not in text and len(text) <= 300
     assert o.vis == 1.75 and o.wx == ["RA", "BR"] and o.temp_f == pytest.approx(51.98)
 
@@ -119,8 +120,8 @@ def test_minor_posts_cannot_exhaust_the_day():
     sent = []
     obs = [ob("KBOS 151254Z 36020G25KT 1/4SM +SN VV002 M05/M08 A2950"),
            ob("KPVD 151254Z 36040G55KT 1SM SN VV002 M05/M08 A2950", "PVD")]
-    bot.scan(obs, now, CFG, ST, st, sent.append)
-    assert len(sent) == 1 and "gust of 55" in sent[0]
+    bot.scan(obs, now, CFG, ST, st, lambda text, image, alt: sent.append(text))
+    assert len(sent) == 1 and "63 mph (55 kt)" in sent[0]
 
 
 def test_failed_post_is_retried():
@@ -155,7 +156,11 @@ def server(monkeypatch):
             self.reply({"value": db["profile"], "cid": "c1"})
 
         def do_POST(self):
-            b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            if "uploadBlob" in self.path:
+                assert self.headers["Content-Type"] == "image/jpeg"
+                return self.reply({"blob": {"size": len(raw)}}, 500 if db.get("blob_fail") else 200)
+            b = json.loads(raw)
             if "createSession" in self.path:
                 db["logins"] += 1
                 return self.reply({"accessJwt": "t", "did": "did:plc:x"} if b["password"] == "ok" else {"error": "no"},
@@ -193,12 +198,11 @@ def test_bot_label_keeps_profile(server):
 def test_live_run_end_to_end(server, monkeypatch, tmp_path):
     monkeypatch.setenv("BLUESKY_HANDLE", "@h"); monkeypatch.setenv("BLUESKY_APP_PASSWORD", "ok")
     monkeypatch.setattr(bot, "STATE", tmp_path / "s" / "state.json")
-    monkeypatch.setattr(bot, "summary_due", lambda *a: False)
     t = datetime.now(U) - timedelta(minutes=5)
     monkeypatch.setattr(sources, "current", lambda *a: ([parse(MVY, "MVY", t)], "IEM"))
     assert bot.run_live(CFG, ST, True, 0) == 0
     assert bot.run_live(CFG, ST, True, 0) == 0
-    assert len(server["posts"]) == 1 and server["logins"] == 2
+    assert len(server["posts"]) == 1 and server["logins"] == 2 and "embed" in server["posts"][0]
     bot.STATE.unlink()                     # lost state must not cause a repeat
     assert bot.run_live(CFG, ST, True, 0) == 0
     assert len(server["posts"]) == 1
@@ -218,7 +222,6 @@ def test_one_failed_scan_does_not_stop_the_run(server, monkeypatch, tmp_path):
     monkeypatch.setenv("BLUESKY_HANDLE", "h"); monkeypatch.setenv("BLUESKY_APP_PASSWORD", "ok")
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
     monkeypatch.setattr(bot, "STATE", tmp_path / "state.json")
-    monkeypatch.setattr(bot, "summary_due", lambda *a: False)
     t, calls = datetime.now(U) - timedelta(minutes=5), []
 
     def current(*a):
@@ -228,7 +231,7 @@ def test_one_failed_scan_does_not_stop_the_run(server, monkeypatch, tmp_path):
         return [parse(MVY, "MVY", t)], "AWC"
     monkeypatch.setattr(sources, "current", current)
     cfg = {**CFG, "watch": {"interval_seconds": 0.05}}
-    assert bot.run_live(cfg, ST, True, 0.004) == 0
+    assert bot.run_live(cfg, ST, True, 0.03) == 0
     assert calls[:3] == [True, True, False] and len(server["posts"]) == 1
     assert "handoff=true" in (tmp_path / "out").read_text()
 
@@ -255,9 +258,59 @@ def test_state_thresholds():
     assert events.limit("PHX", "heat", CFG) == 112 and events.limit("MWN", "gust", CFG) == 87
 
 
-def test_daily_summary():
-    t, st = datetime(2026, 1, 15, 12, 54, tzinfo=U), {}
-    events.note_gusts([ob("KBOS 151254Z 04036G61KT 2SM RA OVC012 09/08 A2965")], t, CFG, st)
-    assert "Boston-Logan, MA (BOS): 61 kt (70.2 mph)" in events.summary(CFG, ST, st)
-    events.note_gusts([], t + timedelta(hours=26), CFG, st)
-    assert events.summary(CFG, ST, st) is None
+@pytest.mark.parametrize("sid", ["BOS", "PASY", "PABR", "PHNL", "EYW", "CAR", "SEA", "SAN", "MWN"])
+def test_location_map_everywhere(sid):
+    e = events.Event("gust", ob(MVY, sid), 51, datetime(2026, 1, 15, tzinfo=U), "59 mph (51 kt) wind gust", "59 mph")
+    img, w, h = graphics.event_image(e, ST, "Thu 1/15 12:00 AM EST (0000Z)")
+    assert img[:2] == b"\xff\xd8" and len(img) < 1_000_000
+
+
+def test_every_kind_renders():
+    raws = ["KBOS 151254Z 36020G35KT 1/8SM +TSSN BLSN VV002 M02/M04 A2850 RMK AO2 SLP652 SNINCR 3/14 58135",
+            "KBOS 151254Z 18020KT 1SM +TSRAGR BKN010CB 20/18 A2950 RMK GR 1 3/4 P0150",
+            "KBOS 151254Z 18020KT 1SM +FC TSRA BKN010CB 20/18 A2950 RMK TORNADO B25 N MOV E",
+            "KBOS 151254Z 31025KT 10SM CLR M33/M35 A3010 RMK AO2 T13331350", "KBOS 151254Z 31005KT 10SM CLR 39/20 A2990",
+            "KBOS 151254Z 05010KT 2SM -FZRA OVC010 M01/M02 A2985 RMK AO2 I6050 T10111022"]
+    seen = set()
+    for r in raws:
+        for e in events.detect(ob(r), CFG):
+            text = events.render(e, ST, CFG)
+            assert text.endswith(r) and len(text) <= 300 and "Boston-Logan, MA (BOS)" in text
+            assert graphics.event_image(e, ST, "Thu 1/15 7:54 AM EST (1254Z)")[0]
+            seen.add(e.kind)
+    assert seen == set(events.PRIORITY) - {"gust", "blizzard"}
+
+
+def test_long_report_is_kept_before_our_words():
+    e = events.Event("blizzard", ob("K" * 230), 3, datetime(2026, 1, 15, tzinfo=U), "Verified blizzard, 3+ hours", "Blizzard", "x" * 90)
+    text = events.render(e, ST, CFG)
+    assert text.endswith("K" * 230) and len(text) <= 300
+
+
+def test_image_failures_still_post(server, monkeypatch):
+    server["blob_fail"] = True
+    assert Bluesky("h", "ok").post("a", (b"\xff\xd8", 4, 3), "alt") and "embed" not in server["posts"][0]
+    server["blob_fail"] = False
+    Bluesky("h", "ok").post("b", (b"\xff\xd8", 4, 3), "alt")
+    pic = server["posts"][1]["embed"]["images"][0]
+    assert pic["alt"] == "alt" and pic["aspectRatio"] == {"width": 4, "height": 3} and pic["image"]["size"] == 2
+    monkeypatch.setattr(graphics, "event_image", lambda *a: 1 / 0)
+    sent, now = [], datetime(2026, 1, 15, 13, 0, tzinfo=U)
+    bot.scan([ob("KBOS 151254Z 36040G55KT 10SM CLR 01/M04 A2950")], now, CFG, ST, {}, lambda *a: sent.append(a))
+    assert sent[0][1] is None
+
+
+def test_units_are_imperial_first():
+    def head(raw, kind):
+        return {e.kind: e for e in events.detect(ob(raw), CFG)}[kind]
+    e = head("KBOS 151254Z 36028G38KT 1/4SM +SN VV002 M02/M04 A2850 RMK AO2 SLP652 SNINCR 3/14 58135", "low_pressure")
+    raw = e.ob.raw
+    assert e.head == "28.50 inHg (965.2 mb) sea-level pressure"
+    assert head(raw, "pressure_change").head == "0.40 inHg (13.5 mb) pressure fall in 3 h"
+    assert head(raw, "pressure_change").label == "-0.40 inHg"
+    assert head(raw, "snow_rate").head == "3 in (8 cm) of snow in one hour"
+    assert "Wind 32 mph gusting 44 mph (28G38 kt)" in head(raw, "blizzard_ob").detail
+    wc = head("KBOS 151254Z 31025KT 10SM CLR M33/M35 A3010 RMK AO2 T13331350", "wind_chill")
+    assert wc.head.startswith("-") and "°F (" in wc.head and wc.detail == "Air -28°F (-33°C), sustained wind 29 mph (25 kt)"
+    assert head("KBOS 151254Z 18020KT 1SM +RA BKN010 20/18 A2950 RMK P0150", "heavy_rain").head \
+        == "1.50 in (38 mm) of rain within an hour"
