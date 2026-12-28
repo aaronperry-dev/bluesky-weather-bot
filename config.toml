@@ -1,0 +1,121 @@
+# Every threshold the bot uses. Edit, commit, done.
+
+[region]
+# After changing this list, run: python3 build_stations.py
+states = ["ME", "NH", "VT", "MA", "RI", "CT"]
+exclude = []            # station IDs to ignore, e.g. ["1P1"]
+
+[posting]
+max_posts_per_scan = 8      # extra events wait for the next scan, most significant first
+max_posts_per_day = 120     # hard stop in any 24 h
+max_minor_per_day = 40      # of those, at most this many from the "minor" kinds below, so a
+                            # big storm never uses up the day before its peak
+minor = ["blizzard_ob", "heavy_snow", "pressure_change", "wind_chill"]
+max_age_minutes = 180       # never post an observation older than this
+state_hashtag = true        # adds a clickable #MAwx, #NHwx, ...
+include_metar = true
+
+# value    = post at or beyond this
+# step     = inside the cooldown, post again only if it beats the last post by this much
+# cooldown = hours
+[events.gust]
+enabled = true
+value = 50              # kt
+step = 5
+cooldown = 12
+
+[events.blizzard]       # criteria from New England Blizzard Atlas, plus a true 3-hour clock
+enabled = true
+wind_mph = 35           # max(sustained, gust)
+visibility = 0.25       # mi
+verify_hours = 3        # elapsed hours, with a qualifying report in every clock hour
+post_first_ob = true    # also post the first qualifying report, before it verifies
+step = 3                # post again every N further hours
+cooldown = 12
+
+[events.tornado]        # +FC, TORNADO, FUNNEL CLOUD, WATERSPOUT
+enabled = true
+cooldown = 2
+
+[events.hail]           # GR
+enabled = true
+cooldown = 3
+
+[events.thundersnow]    # TS with SN in the same report
+enabled = true
+cooldown = 6
+
+[events.snow_rate]      # SNINCR remark, inches in the past hour
+enabled = true
+value = 2
+step = 1
+cooldown = 6
+
+[events.heavy_snow]     # +SN with visibility at or below this many miles
+enabled = true
+value = 0.25
+cooldown = 12
+
+[events.ice]            # I1/I3/I6 ice accretion remarks, inches
+enabled = true
+value = 0.25
+step = 0.25
+cooldown = 12
+
+[events.heavy_rain]     # hourly P group, inches
+enabled = true
+value = 1.00
+step = 0.5
+cooldown = 3
+
+[events.low_pressure]   # sea-level pressure, mb
+enabled = true
+value = 970
+step = 4
+cooldown = 24
+
+[events.pressure_change] # 3-hour tendency (5appp), mb, rise or fall
+enabled = true
+value = 12
+step = 3
+cooldown = 12
+
+[events.cold]           # air temperature, F
+enabled = true
+value = -25
+step = 5
+cooldown = 18
+
+[events.wind_chill]     # F
+enabled = true
+value = -45
+step = 10
+cooldown = 18
+
+[events.heat]           # air temperature, F
+enabled = true
+value = 100
+step = 2
+cooldown = 18
+
+[daily_summary]         # top gusts of the past 24 h
+enabled = true
+hour = 21               # first scan at or after this hour, US Eastern
+min_gust = 45           # kt; skipped on quiet days (stations under [stations.*] don't count)
+top = 6
+
+[quality]               # same limits as the atlas
+max_wind = 90           # kt; anything higher is treated as spurious
+max_gust_spread = 45    # kt above the sustained wind
+
+[watch]                 # keep polling inside one job while weather is active
+trigger_gust = 40       # kt
+interval_seconds = 180
+
+# Summits need their own numbers. "skip" turns event types off for that station.
+[stations.MWN]
+alpine = true           # exempt from the [quality] limits
+gust = 87               # kt = 100 mph
+wind_chill = -80
+cold = -35
+skip = ["blizzard", "heavy_snow", "low_pressure", "pressure_change"]

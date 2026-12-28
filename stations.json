@@ -1,0 +1,422 @@
+{
+"0B1": {
+"name": "Bethel",
+"state": "ME",
+"tz": "America/New_York"
+},
+"1B9": {
+"name": "Mansfield",
+"state": "MA",
+"tz": "America/New_York"
+},
+"1P1": {
+"name": "Plymouth",
+"state": "NH",
+"tz": "America/New_York"
+},
+"1V4": {
+"name": "St. Johnsbury",
+"state": "VT",
+"tz": "America/New_York"
+},
+"40B": {
+"name": "Clayton Lake",
+"state": "ME",
+"tz": "America/New_York"
+},
+"4B8": {
+"name": "Plainville",
+"state": "CT",
+"tz": "America/New_York"
+},
+"6B0": {
+"name": "Middlebury",
+"state": "VT",
+"tz": "America/New_York"
+},
+"8B0": {
+"name": "Rangeley",
+"state": "ME",
+"tz": "America/New_York"
+},
+"ACK": {
+"name": "Nantucket",
+"state": "MA",
+"tz": "America/New_York"
+},
+"AFN": {
+"name": "Jaffrey",
+"state": "NH",
+"tz": "America/New_York"
+},
+"AQW": {
+"name": "North Adams",
+"state": "MA",
+"tz": "America/New_York"
+},
+"ASH": {
+"name": "Nashua",
+"state": "NH",
+"tz": "America/New_York"
+},
+"AUG": {
+"name": "Augusta",
+"state": "ME",
+"tz": "America/New_York"
+},
+"BAF": {
+"name": "Westfield",
+"state": "MA",
+"tz": "America/New_York"
+},
+"BDL": {
+"name": "Hartford-Bradley",
+"state": "CT",
+"tz": "America/New_York"
+},
+"BDR": {
+"name": "Bridgeport",
+"state": "CT",
+"tz": "America/New_York"
+},
+"BED": {
+"name": "Bedford-Hanscom",
+"state": "MA",
+"tz": "America/New_York"
+},
+"BGR": {
+"name": "Bangor",
+"state": "ME",
+"tz": "America/New_York"
+},
+"BHB": {
+"name": "Bar Harbor",
+"state": "ME",
+"tz": "America/New_York"
+},
+"BID": {
+"name": "Block Island",
+"state": "RI",
+"tz": "America/New_York"
+},
+"BML": {
+"name": "Berlin",
+"state": "NH",
+"tz": "America/New_York"
+},
+"BOS": {
+"name": "Boston-Logan",
+"state": "MA",
+"tz": "America/New_York"
+},
+"BTV": {
+"name": "Burlington",
+"state": "VT",
+"tz": "America/New_York"
+},
+"BVY": {
+"name": "Beverly",
+"state": "MA",
+"tz": "America/New_York"
+},
+"BXM": {
+"name": "Brunswick",
+"state": "ME",
+"tz": "America/New_York"
+},
+"CAR": {
+"name": "Caribou",
+"state": "ME",
+"tz": "America/New_York"
+},
+"CDA": {
+"name": "Lyndonville",
+"state": "VT",
+"tz": "America/New_York"
+},
+"CEF": {
+"name": "Chicopee-Westover",
+"state": "MA",
+"tz": "America/New_York"
+},
+"CON": {
+"name": "Concord",
+"state": "NH",
+"tz": "America/New_York"
+},
+"CQX": {
+"name": "Chatham",
+"state": "MA",
+"tz": "America/New_York"
+},
+"DAW": {
+"name": "Rochester",
+"state": "NH",
+"tz": "America/New_York"
+},
+"DDH": {
+"name": "Bennington",
+"state": "VT",
+"tz": "America/New_York"
+},
+"DXR": {
+"name": "Danbury",
+"state": "CT",
+"tz": "America/New_York"
+},
+"EEN": {
+"name": "Keene",
+"state": "NH",
+"tz": "America/New_York"
+},
+"EFK": {
+"name": "Newport",
+"state": "VT",
+"tz": "America/New_York"
+},
+"EWB": {
+"name": "New Bedford",
+"state": "MA",
+"tz": "America/New_York"
+},
+"FIT": {
+"name": "Fitchburg",
+"state": "MA",
+"tz": "America/New_York"
+},
+"FMH": {
+"name": "Otis ANGB",
+"state": "MA",
+"tz": "America/New_York"
+},
+"FSO": {
+"name": "Highgate",
+"state": "VT",
+"tz": "America/New_York"
+},
+"FVE": {
+"name": "Frenchville",
+"state": "ME",
+"tz": "America/New_York"
+},
+"GHG": {
+"name": "Marshfield",
+"state": "MA",
+"tz": "America/New_York"
+},
+"GNR": {
+"name": "Greenville",
+"state": "ME",
+"tz": "America/New_York"
+},
+"GON": {
+"name": "Groton-New London",
+"state": "CT",
+"tz": "America/New_York"
+},
+"HFD": {
+"name": "Hartford-Brainard",
+"state": "CT",
+"tz": "America/New_York"
+},
+"HIE": {
+"name": "Whitefield",
+"state": "NH",
+"tz": "America/New_York"
+},
+"HUL": {
+"name": "Houlton",
+"state": "ME",
+"tz": "America/New_York"
+},
+"HVN": {
+"name": "New Haven",
+"state": "CT",
+"tz": "America/New_York"
+},
+"HYA": {
+"name": "Hyannis",
+"state": "MA",
+"tz": "America/New_York"
+},
+"IJD": {
+"name": "Willimantic",
+"state": "CT",
+"tz": "America/New_York"
+},
+"IWI": {
+"name": "Wiscasset",
+"state": "ME",
+"tz": "America/New_York"
+},
+"IZG": {
+"name": "Fryeburg",
+"state": "ME",
+"tz": "America/New_York"
+},
+"LCI": {
+"name": "Laconia",
+"state": "NH",
+"tz": "America/New_York"
+},
+"LEB": {
+"name": "Lebanon",
+"state": "NH",
+"tz": "America/New_York"
+},
+"LEW": {
+"name": "Auburn-Lewiston",
+"state": "ME",
+"tz": "America/New_York"
+},
+"LWM": {
+"name": "Lawrence",
+"state": "MA",
+"tz": "America/New_York"
+},
+"MHT": {
+"name": "Manchester",
+"state": "NH",
+"tz": "America/New_York"
+},
+"MLT": {
+"name": "Millinocket",
+"state": "ME",
+"tz": "America/New_York"
+},
+"MMK": {
+"name": "Meriden",
+"state": "CT",
+"tz": "America/New_York"
+},
+"MPV": {
+"name": "Barre-Montpelier",
+"state": "VT",
+"tz": "America/New_York"
+},
+"MVL": {
+"name": "Morrisville",
+"state": "VT",
+"tz": "America/New_York"
+},
+"MVY": {
+"name": "Martha's Vineyard",
+"state": "MA",
+"tz": "America/New_York"
+},
+"MWN": {
+"name": "Mount Washington",
+"state": "NH",
+"tz": "America/New_York"
+},
+"OQU": {
+"name": "North Kingstown-Quonset",
+"state": "RI",
+"tz": "America/New_York"
+},
+"ORE": {
+"name": "Orange",
+"state": "MA",
+"tz": "America/New_York"
+},
+"ORH": {
+"name": "Worcester",
+"state": "MA",
+"tz": "America/New_York"
+},
+"OWD": {
+"name": "Norwood",
+"state": "MA",
+"tz": "America/New_York"
+},
+"OXC": {
+"name": "Oxford",
+"state": "CT",
+"tz": "America/New_York"
+},
+"PQI": {
+"name": "Presque Isle",
+"state": "ME",
+"tz": "America/New_York"
+},
+"PSF": {
+"name": "Pittsfield",
+"state": "MA",
+"tz": "America/New_York"
+},
+"PSM": {
+"name": "Portsmouth-Pease",
+"state": "NH",
+"tz": "America/New_York"
+},
+"PVC": {
+"name": "Provincetown",
+"state": "MA",
+"tz": "America/New_York"
+},
+"PVD": {
+"name": "Providence",
+"state": "RI",
+"tz": "America/New_York"
+},
+"PWM": {
+"name": "Portland",
+"state": "ME",
+"tz": "America/New_York"
+},
+"PYM": {
+"name": "Plymouth",
+"state": "MA",
+"tz": "America/New_York"
+},
+"RKD": {
+"name": "Rockland",
+"state": "ME",
+"tz": "America/New_York"
+},
+"RUT": {
+"name": "Rutland",
+"state": "VT",
+"tz": "America/New_York"
+},
+"SFM": {
+"name": "Sanford",
+"state": "ME",
+"tz": "America/New_York"
+},
+"SFZ": {
+"name": "Pawtucket",
+"state": "RI",
+"tz": "America/New_York"
+},
+"SNC": {
+"name": "Chester",
+"state": "CT",
+"tz": "America/New_York"
+},
+"TAN": {
+"name": "Taunton",
+"state": "MA",
+"tz": "America/New_York"
+},
+"UUU": {
+"name": "Newport",
+"state": "RI",
+"tz": "America/New_York"
+},
+"VSF": {
+"name": "Springfield",
+"state": "VT",
+"tz": "America/New_York"
+},
+"WST": {
+"name": "Westerly",
+"state": "RI",
+"tz": "America/New_York"
+},
+"WVL": {
+"name": "Waterville",
+"state": "ME",
+"tz": "America/New_York"
+}
+}

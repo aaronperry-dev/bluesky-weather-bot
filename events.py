@@ -1,0 +1,279 @@
+"""Turn observations into postable events. No network, no posting."""
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+import re
+from zoneinfo import ZoneInfo
+
+from metar import MPH
+
+COMPASS = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split()
+# Lower posts first when a scan finds more than the cap allows.
+PRIORITY = {"tornado": 0, "blizzard": 1, "thundersnow": 2, "gust": 3, "hail": 4, "snow_rate": 5,
+            "blizzard_ob": 6, "ice": 7, "heavy_rain": 8, "low_pressure": 9, "pressure_change": 10,
+            "heavy_snow": 11, "wind_chill": 12, "cold": 13, "heat": 14}
+
+
+@dataclass
+class Event:
+    kind: str
+    ob: object
+    value: float      # bigger always means more extreme
+    time: datetime
+    what: str         # "reports ..." clause
+
+    @property
+    def key(self):
+        return f"{self.kind}:{self.ob.id}"
+
+
+def compass(deg):
+    return COMPASS[round(deg / 22.5) % 16]
+
+
+def mph(kt):
+    return f"{kt * MPH:.1f} mph"
+
+
+def clock(t, tz):
+    loc = t.astimezone(ZoneInfo(tz))
+    return f"{loc.strftime('%I').lstrip('0')}:{loc:%M %p %Z} ({t:%H%M}Z)"
+
+
+def is_snow(w):
+    return ("SN" in w or "SG" in w) and "DR" not in w and not w.startswith("VC")
+
+
+def wind_chill(t, v):
+    return 35.74 + 0.6215 * t - 35.75 * v ** 0.16 + 0.4275 * t * v ** 0.16
+
+
+def top_wind(ob, cfg):
+    """Best trustworthy gust in a report: (kt, direction, time) or None."""
+    q, alpine = cfg["quality"], cfg["stations"].get(ob.id, {}).get("alpine")
+    ok = lambda kt: alpine or kt <= q["max_wind"]
+    best = None
+    if ob.gust and ok(ob.gust) and (alpine or ob.gust - (ob.wind or 0) <= q["max_gust_spread"]):
+        best = ob.gust, ob.wdir, ob.time
+    if ob.wind and ok(ob.wind) and (best is None or ob.wind > best[0]):
+        best = ob.wind, ob.wdir, ob.time
+    if ob.pk_wind and ok(ob.pk_wind) and (best is None or ob.pk_wind >= best[0]):
+        best = ob.pk_wind, ob.pk_dir, ob.pk_time
+    return best
+
+
+def hour_bin(t):
+    """Clock hour as an integer; a :53 METAR belongs to the following hour."""
+    return int((t + timedelta(minutes=10)).timestamp() // 3600)
+
+
+def _wind_text(ob):
+    g = f"G{ob.gust}" if ob.gust else ""
+    return f"wind {ob.wind}{g} kt ({mph(ob.max_wind)})"
+
+
+def detect(ob, cfg):
+    """All single-report events in one observation."""
+    ev, st = cfg["events"], cfg["stations"].get(ob.id, {})
+    skip = st.get("skip", [])
+    on = lambda k: ev[k]["enabled"] and k not in skip
+    lim = lambda k: st.get(k, ev[k]["value"])
+    out = []
+
+    def add(kind, value, what, t=None):
+        out.append(Event(kind, ob, value, t or ob.time, what))
+
+    if on("gust") and (w := top_wind(ob, cfg)) and w[0] >= lim("gust"):
+        d = f" from {compass(w[1])}" if w[1] is not None else ""
+        label = "gust of" if ob.gust or ob.pk_wind else "sustained wind of"
+        add("gust", w[0], f"reports {label} {w[0]} kt ({mph(w[0])}){d}", w[2])
+
+    if on("blizzard") and ev["blizzard"]["post_first_ob"] and blizzard_ob(ob, cfg):
+        add("blizzard_ob", 1, f"reports blizzard-criteria observation: {_wind_text(ob)}, "
+                              f"vis {ob.vis_text} mi, {' '.join(ob.wx)}")
+
+    if on("tornado"):
+        m = re.search(r"\b(TORNADO|WATERSPOUT|FUNNEL CLOUD)\b", ob.remarks)
+        if m or any("FC" in w and not w.startswith("VC") for w in ob.wx):
+            name = m[1].lower() if m else ("tornado or waterspout" if "+FC" in ob.wx else "funnel cloud")
+            add("tornado", 1, f"reports {name}")
+
+    if on("hail") and any("GR" in w for w in ob.wx):
+        m = re.search(r"\bGR (LESS THAN )?(\d(?: \d/\d)?|\d/\d)\b", ob.remarks)
+        add("hail", 1, "reports hail" + (f", {'<' if m[1] else ''}{m[2]} in" if m else ""))
+
+    snow = [w for w in ob.wx if is_snow(w)]
+    if on("thundersnow") and snow and any("TS" in w and not w.startswith("VC") for w in ob.wx):
+        add("thundersnow", 1, f"reports thundersnow ({' '.join(ob.wx)}), vis {ob.vis_text or '?'} mi")
+
+    if on("snow_rate") and ob.snincr and ob.snincr[0] >= lim("snow_rate"):
+        add("snow_rate", ob.snincr[0], f"reports {ob.snincr[0]} in of new snow in the past hour, "
+                                       f"{ob.snincr[1]} in on the ground")
+
+    if on("heavy_snow") and ob.vis is not None and ob.vis <= lim("heavy_snow") \
+            and any(w.startswith("+") for w in snow):
+        add("heavy_snow", 1, f"reports heavy snow ({' '.join(ob.wx)}), vis {ob.vis_text} mi")
+
+    if on("ice") and ob.ice:
+        hrs, amt = max(ob.ice, key=lambda x: x[1])
+        if amt >= lim("ice"):
+            add("ice", amt, f"reports {amt:.2f} in ice accretion in the past {hrs} h")
+
+    if on("heavy_rain") and ob.precip_1h and ob.precip_1h >= lim("heavy_rain"):
+        # P is the total since the last :5x METAR, so a SPECI covers under an hour.
+        add("heavy_rain", ob.precip_1h, f"reports {ob.precip_1h:.2f} in of precipitation within the hour")
+
+    if on("low_pressure") and ob.slp and ob.slp <= lim("low_pressure"):
+        add("low_pressure", -ob.slp, f"reports sea-level pressure of {ob.slp:.1f} mb")
+
+    if on("pressure_change") and ob.tendency and abs(ob.tendency) >= lim("pressure_change"):
+        add("pressure_change", abs(ob.tendency),
+            f"reports pressure {'rise' if ob.tendency > 0 else 'fall'} of {abs(ob.tendency):.1f} mb in 3 h")
+
+    if ob.temp_f is not None:
+        if on("cold") and ob.temp_f <= lim("cold"):
+            add("cold", -ob.temp_f, f"reports temperature of {ob.temp_f:.0f}°F")
+        if on("heat") and ob.temp_f >= lim("heat"):
+            add("heat", ob.temp_f, f"reports temperature of {ob.temp_f:.0f}°F")
+        if on("wind_chill") and ob.wind and ob.wind * MPH >= 3 and ob.temp_f <= 50:
+            wc = wind_chill(ob.temp_f, ob.wind * MPH)
+            if wc <= lim("wind_chill"):
+                add("wind_chill", -wc, f"reports wind chill of {wc:.0f}°F "
+                                       f"({ob.temp_f:.0f}°F, sustained {ob.wind} kt)")
+    return out
+
+
+def blizzard_ob(ob, cfg):
+    b, q = cfg["events"]["blizzard"], cfg["quality"]
+    if ob.vis is None or ob.vis > b["visibility"] or not any(is_snow(w) for w in ob.wx):
+        return False
+    gust = ob.gust or 0
+    if gust > q["max_wind"] or gust - (ob.wind or 0) > q["max_gust_spread"]:
+        gust = 0
+    # ASOS reports whole knots; 30 kt is 34.5 mph, which rounds to the 35 mph criterion.
+    return round(max(ob.wind or 0, gust) * MPH) >= b["wind_mph"]
+
+
+def blizzard_runs(obs, cfg, state):
+    """Track qualifying reports across scans; return blizzards that have lasted long enough.
+
+    Every clock hour of the run needs a qualifying report, and first-to-last qualifying report
+    must span at least verify_hours of real time.
+    """
+    b = cfg["events"]["blizzard"]
+    if not b["enabled"]:
+        return []
+    hours = state.setdefault("blizzard_hours", {})      # station -> {clock hour: first report}
+    latest = {}
+    for ob in obs:
+        if "blizzard" in cfg["stations"].get(ob.id, {}).get("skip", []) or not blizzard_ob(ob, cfg):
+            continue
+        got, h, t = hours.setdefault(ob.id, {}), str(hour_bin(ob.time)), ob.time.isoformat()
+        got[h] = min(got.get(h, t), t)
+        if ob.id not in latest or ob.time > latest[ob.id].time:
+            latest[ob.id] = ob
+    out = []
+    for sid, ob in latest.items():
+        h = hour_bin(ob.time)
+        while str(h - 1) in hours[sid]:
+            h -= 1
+        start = datetime.fromisoformat(hours[sid][str(h)])
+        n = int((ob.time - start).total_seconds() // 3600)
+        if n >= b["verify_hours"]:
+            out.append(Event("blizzard", ob, n, ob.time,
+                             f"has verified blizzard conditions, {n}+ hours ({start:%H%M}-{ob.time:%H%M}Z). "
+                             f"Latest: {_wind_text(ob)}, vis {ob.vis_text} mi, {' '.join(ob.wx)}"))
+    return out
+
+
+def rule(kind, cfg):
+    return cfg["events"]["blizzard" if kind == "blizzard_ob" else kind]
+
+
+def fresh(event, cfg, state):
+    """Has this not been covered by an earlier post?"""
+    last = state.setdefault("last", {}).get(event.key)
+    if not last:
+        return True
+    r = rule(event.kind, cfg)
+    gap = event.time - datetime.fromisoformat(last["time"])
+    if gap >= timedelta(hours=r["cooldown"]):
+        return True
+    return "step" in r and event.kind != "blizzard_ob" and event.value >= last["value"] + r["step"]
+
+
+def find(obs, now, cfg, state):
+    """Postable events for this scan, most significant first. Does not mark them posted."""
+    oldest = now - timedelta(minutes=cfg["posting"]["max_age_minutes"])
+    obs = [o for o in obs if o.time <= now + timedelta(minutes=10) and o.id not in cfg["region"]["exclude"]]
+    best = {}
+    for e in [e for o in obs for e in detect(o, cfg)] + blizzard_runs(obs, cfg, state):
+        if e.time < oldest:
+            continue
+        cur = best.get(e.key)
+        # Highest value wins; on a tie, the earliest report.
+        if cur is None or (e.value, -e.time.timestamp()) > (cur.value, -cur.time.timestamp()):
+            best[e.key] = e
+    new = [e for e in best.values() if fresh(e, cfg, state)]
+    # A verified blizzard says everything these would.
+    verified = {e.ob.id for e in new if e.kind == "blizzard"}
+    bz_ob = {e.ob.id for e in new if e.kind == "blizzard_ob"} | verified
+    new = [e for e in new if not (e.kind == "blizzard_ob" and e.ob.id in verified)
+           and not (e.kind == "heavy_snow" and e.ob.id in bz_ob)]
+    return sorted(new, key=lambda e: (PRIORITY[e.kind], -e.value))
+
+
+def mark(event, state):
+    rec = {"value": event.value, "time": event.time.isoformat()}
+    state.setdefault("last", {})[event.key] = rec
+    if event.kind == "blizzard":          # implies the first-ob and heavy-snow posts
+        state["last"][f"blizzard_ob:{event.ob.id}"] = {**rec, "value": 1}
+    if event.kind in ("blizzard", "blizzard_ob"):
+        state["last"][f"heavy_snow:{event.ob.id}"] = {**rec, "value": 1}
+
+
+def prune(state, now):
+    cut = (now - timedelta(hours=48)).isoformat()
+    state["last"] = {k: v for k, v in state.get("last", {}).items() if v["time"] >= cut}
+    old = hour_bin(now) - 48
+    bz = {k: {h: t for h, t in v.items() if int(h) >= old} for k, v in state.get("blizzard_hours", {}).items()}
+    state["blizzard_hours"] = {k: v for k, v in bz.items() if v}
+    day = (now - timedelta(hours=24)).isoformat()
+    for k in ("post_times", "minor_times"):
+        state[k] = [t for t in state.get(k, []) if t >= day]
+
+
+def render(event, stations, cfg):
+    """Post text plus hashtag, at most 300 characters."""
+    ob, p = event.ob, cfg["posting"]
+    s = stations[ob.id]
+    head = f"{s['name'].upper()}, {s['state']} ({ob.id}) {event.what} at {clock(event.time, s['tz'])}"
+    if event.kind == "blizzard":
+        head = f"{s['name'].upper()}, {s['state']} ({ob.id}) {event.what}"
+    tag = f"#{s['state']}wx" if p["state_hashtag"] else ""
+    room = 300 - len(head) - (len(tag) + 2 if tag else 0) - 2
+    parts = [head]
+    if p["include_metar"] and room > 40:
+        parts.append(ob.raw if len(ob.raw) <= room else ob.raw[:room - 1].rsplit(" ", 1)[0] + "…")
+    if tag:
+        parts.append(tag)
+    return "\n\n".join(parts), tag
+
+
+def summary(obs, now, cfg, stations):
+    """Top gusts of the past 24 h, or None on a quiet day."""
+    d, best = cfg["daily_summary"], {}
+    for ob in obs:
+        w = top_wind(ob, cfg)
+        if w and now - timedelta(hours=24) <= w[2] <= now and ob.id not in cfg["region"]["exclude"] \
+                and (ob.id not in best or w[0] > best[ob.id][0]):
+            best[ob.id] = w
+    if not any(w[0] >= d["min_gust"] for i, w in best.items() if i not in cfg["stations"]):
+        return None
+    lines = ["Highest wind gusts, past 24 hours:", ""]
+    for sid, w in sorted(best.items(), key=lambda x: -x[1][0])[:d["top"]]:
+        s = stations[sid]
+        line = f"{s['name']}, {s['state']} ({sid}): {w[0]} kt ({mph(w[0])})"
+        if len("\n".join(lines + [line])) > 300:
+            break
+        lines.append(line)
+    return "\n".join(lines)
