@@ -1,0 +1,17 @@
+# GitHub turns off schedules in public repos after 60 days without repo activity.
+# Re-enabling the workflows weekly is meant to stop that.
+name: Keepalive
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow enable bot.yml && gh workflow enable keepalive.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

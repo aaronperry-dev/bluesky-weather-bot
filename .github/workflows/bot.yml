@@ -1,0 +1,55 @@
+name: Weather bot
+
+on:
+  schedule:
+    - cron: "4-59/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [dry-run, test-post, label-bot, scan-and-post]
+        default: dry-run
+
+permissions:
+  contents: read
+
+# One run at a time. While a run is watching a storm, the next one waits here.
+concurrency:
+  group: weather-bot
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+      BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+      ACTION: ${{ inputs.action || 'scan-and-post' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bot-state-
+      - name: Run
+        id: run
+        # Scheduled runs do nothing until the secrets exist.
+        run: |
+          case "$ACTION" in
+            dry-run)   python3 -u bot.py ;;
+            test-post) python3 -u bot.py --test-post ;;
+            label-bot) python3 -u bot.py --label-bot ;;
+            *) if [ -z "$BLUESKY_APP_PASSWORD" ]; then echo "Secrets not set yet; skipping."; exit 0; fi
+               python3 -u bot.py --post --watch 50 ;;
+          esac
+      - uses: actions/cache/save@v4
+        if: ${{ always() && steps.run.outputs.changed == 'true' }}
+        with:
+          path: state
+          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
