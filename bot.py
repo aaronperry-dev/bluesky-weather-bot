@@ -2,7 +2,7 @@
 """Scan ASOS/AWOS reports and post the notable ones to Bluesky.
 
   python3 bot.py                          dry run: print what would be posted now
-  python3 bot.py --post [--watch 50]      post; keep polling up to 50 min while weather is active
+  python3 bot.py --post [--watch 330]     post; keep scanning every 2 min for 330 min
   python3 bot.py --replay 2022-01-29 --hours 36    replay a past storm, print only
   python3 bot.py --test-post              one test post, to check the login
   python3 bot.py --label-bot              add Bluesky's 'bot' label to the account
@@ -19,23 +19,29 @@ from zoneinfo import ZoneInfo
 
 import events
 import sources
-from bluesky import Bluesky
+from bluesky import Bluesky, LoginError
 
 HERE = Path(__file__).parent
 STATE = HERE / "state" / "state.json"
 EASTERN = ZoneInfo("America/New_York")
 
 
+def load_stations():
+    return json.loads((HERE / "stations.json").read_text())
+
+
 def load_config():
     cfg = tomllib.loads((HERE / "config.toml").read_text())
     cfg.setdefault("stations", {})
+    cfg.setdefault("states", {})
+    cfg["state_of"] = {k: v["state"] for k, v in load_stations().items()}
     return cfg
 
 
 def login():
     h, p = os.environ.get("BLUESKY_HANDLE", "").strip().lstrip("@"), os.environ.get("BLUESKY_APP_PASSWORD", "").strip()
     if not h or not p:
-        sys.exit("Set the BLUESKY_HANDLE and BLUESKY_APP_PASSWORD secrets first (see README).")
+        sys.exit("::error::Not posting: set the BLUESKY_HANDLE and BLUESKY_APP_PASSWORD secrets first (see README).")
     return Bluesky(h, p)
 
 
@@ -46,18 +52,19 @@ def summary_due(now, cfg, state):
 
 
 def scan(obs, now, cfg, stations, state, send, with_summary=False):
-    """One pass. `send(text, tag)` delivers a post; state only advances after it succeeds."""
+    """One pass. `send(text)` delivers a post; state only advances after it succeeds."""
     events.prune(state, now)
+    events.note_gusts(obs, now, cfg, state)
     p, sent = cfg["posting"], 0
-    found = events.find(obs, now, cfg, state)
+    found = events.find(obs, now, cfg, state, stations)
     for e in found:
         minor = e.kind in p["minor"]
         if sent >= p["max_posts_per_scan"] or len(state["post_times"]) >= p["max_posts_per_day"]:
             break
         if minor and len(state["minor_times"]) >= p["max_minor_per_day"]:
             continue
-        text, tag = events.render(e, stations, cfg)
-        send(text, tag)
+        text = events.render(e, stations, cfg)
+        send(text)
         events.mark(e, state)
         state["post_times"].append(now.isoformat())
         if minor:
@@ -66,71 +73,65 @@ def scan(obs, now, cfg, stations, state, send, with_summary=False):
     if len(found) > sent:
         print(f"{len(found) - sent} event(s) held back by the post caps")
     if with_summary:
-        if (text := events.summary(obs, now, cfg, stations)):
-            send(text, "")
+        if (text := events.summary(cfg, stations, state)):
+            send(text)
         state["summary_day"] = f"{now.astimezone(EASTERN):%Y-%m-%d}"
     return sent
 
 
-def active(obs, now, cfg, state):
-    """Is it worth polling faster? Recent post, or a strong gust in the past 90 minutes."""
-    cut = now - timedelta(minutes=90)
-    if any(datetime.fromisoformat(t) >= cut for t in state.get("post_times", [])):
-        return True
-    return any(w[0] >= cfg["watch"]["trigger_gust"] for o in obs
-               if o.time >= cut and o.id not in cfg["stations"] and (w := events.top_wind(o, cfg)))
-
-
-def show(text, tag):
+def show(text):
     print(f"\n--- would post ({len(text)} chars)\n{text}")
+
+
+def output(name):
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"{name}=true\n")
 
 
 def run_live(cfg, stations, post, watch):
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
-    client = None
+    client = login() if post else None       # a bad login should fail the run, visibly, right away
+    if post:
+        print("Logged in to Bluesky", flush=True)
 
-    def send(text, tag):
+    def send(text):
         nonlocal client
         if not post:
-            return show(text, tag)
-        client = client or login()       # only log in when there is something to say
-        print(("posted: " if client.post(text, tag) else "already on account: ") + text.splitlines()[0])
+            return show(text)
+        if client is None or client.stale:
+            client = login()
+        print(("posted: " if client.post(text) else "already on account: ") + text.splitlines()[0], flush=True)
 
     def save():
         text = json.dumps(state, indent=1, sort_keys=True)
-        if STATE.exists() and STATE.read_text() == text:
-            return
         STATE.parent.mkdir(exist_ok=True)
-        if "GITHUB_OUTPUT" in os.environ:
-            with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                f.write("changed=true\n")
         tmp = STATE.with_suffix(".tmp")
         tmp.write_text(text)
         tmp.replace(STATE)
 
-    stop, failures = time.monotonic() + watch * 60, 0
+    stop, failures, catch_up = time.monotonic() + watch * 60, 0, True
     while True:
         now = datetime.now(timezone.utc)
-        obs = []
         try:
-            daily = summary_due(now, cfg, state)
-            obs, src = sources.current(cfg["region"]["states"], stations, 25 if daily else 4, now)
-            print(f"{now:%H:%MZ} {len(obs)} reports from {src}, {len({o.id for o in obs})} stations", flush=True)
-            if not obs:
-                raise RuntimeError("no reports returned")
-            scan(obs, now, cfg, stations, state, send, with_summary=daily and src == "IEM")
-            failures = 0
+            obs, src = sources.current(cfg["region"]["states"], stations, now, catch_up)
+            sent = scan(obs, now, cfg, stations, state, send, summary_due(now, cfg, state))
+            print(f"{now:%H:%MZ} {len({o.id for o in obs})} stations from {src}, {sent} post(s)", flush=True)
+            failures, catch_up = 0, False
+        except LoginError:
+            raise
         except Exception as e:
             failures += 1
-            client = None                # log in again and re-read recent posts before retrying
-            print(f"scan failed: {e}", file=sys.stderr, flush=True)
+            client = None                    # log in again and re-read recent posts before retrying
+            print(f"::warning::scan failed: {e}", flush=True)
         finally:
             if post:
                 save()
-        wait = cfg["watch"]["interval_seconds"]
-        if time.monotonic() + wait > stop or not (failures or active(obs, now, cfg, state)):
+        if time.monotonic() + cfg["watch"]["interval_seconds"] > stop:
             break
-        time.sleep(wait)
+        time.sleep(cfg["watch"]["interval_seconds"])
+    if post and watch:
+        output("handoff")                    # tells the workflow to start the next run
     return 1 if failures else 0
 
 
@@ -142,16 +143,14 @@ def run_replay(cfg, stations, start, hours, csv_path=None):
         obs = sources.archive(cfg["region"]["states"], stations, start, end)
     state, now, total = {}, start, 0
 
-    def send(text, tag):
+    def send(text):
         nonlocal total
         total += 1
         print(f"\n=== {now:%Y-%m-%d %H:%MZ} ({len(text)} chars)\n{text}")
 
     while now <= end:
-        window = [o for o in obs if now - timedelta(hours=25) <= o.time <= now]
-        daily = summary_due(now, cfg, state)
-        recent = [o for o in window if o.time >= now - timedelta(hours=4)]
-        scan(window if daily else recent, now, cfg, stations, state, send, daily)
+        window = [o for o in obs if now - timedelta(hours=1) <= o.time <= now]
+        scan(window, now, cfg, stations, state, send, summary_due(now, cfg, state))
         now += timedelta(minutes=10)
     print(f"\n{total} posts from {len(obs)} reports")
     return 0
@@ -168,7 +167,14 @@ def main():
     a.add_argument("--label-bot", action="store_true")
     o = a.parse_args()
     cfg = load_config()
-    stations = json.loads((HERE / "stations.json").read_text())
+    stations = load_stations()
+    try:
+        return dispatch(o, cfg, stations)
+    except LoginError as e:
+        sys.exit(f"::error::Bluesky rejected the handle or app password. {e}")
+
+
+def dispatch(o, cfg, stations):
     if o.label_bot:
         print("bot label added" if login().label_as_bot() else "bot label was already there")
         return 0

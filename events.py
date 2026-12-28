@@ -1,5 +1,7 @@
 """Turn observations into postable events. No network, no posting."""
+import math
 from dataclasses import dataclass
+from statistics import median
 from datetime import datetime, timedelta
 import re
 from zoneinfo import ZoneInfo
@@ -71,12 +73,18 @@ def _wind_text(ob):
     return f"wind {ob.wind}{g} kt ({mph(ob.max_wind)})"
 
 
+def limit(sid, kind, cfg):
+    """Station threshold, else state threshold, else national."""
+    st, state = cfg["stations"].get(sid, {}), cfg["states"].get(cfg["state_of"].get(sid), {})
+    return st.get(kind, state.get(kind, cfg["events"][kind]["value"]))
+
+
 def detect(ob, cfg):
     """All single-report events in one observation."""
     ev, st = cfg["events"], cfg["stations"].get(ob.id, {})
     skip = st.get("skip", [])
     on = lambda k: ev[k]["enabled"] and k not in skip
-    lim = lambda k: st.get(k, ev[k]["value"])
+    lim = lambda k: limit(ob.id, k, cfg)
     out = []
 
     def add(kind, value, what, t=None):
@@ -113,12 +121,16 @@ def detect(ob, cfg):
             and any(w.startswith("+") for w in snow):
         add("heavy_snow", 1, f"reports heavy snow ({' '.join(ob.wx)}), vis {ob.vis_text} mi")
 
-    if on("ice") and ob.ice:
+    if on("ice") and ob.ice and ob.temp_f is not None and ob.temp_f <= 34:
         hrs, amt = max(ob.ice, key=lambda x: x[1])
-        if amt >= lim("ice"):
+        if amt >= lim("ice") and amt <= cfg["quality"]["max_hourly_ice"] * hrs \
+                and any(x in w for w in ob.wx for x in ("RA", "DZ", "PL", "UP")):
             add("ice", amt, f"reports {amt:.2f} in ice accretion in the past {hrs} h")
 
-    if on("heavy_rain") and ob.precip_1h and ob.precip_1h >= lim("heavy_rain"):
+    # A stuck gauge reports big totals in dry or drizzly weather, so real rain must be falling too.
+    raining = any("RA" in w and (not w.startswith("-") or "TS" in w) for w in ob.wx)
+    if on("heavy_rain") and ob.precip_1h and raining \
+            and lim("heavy_rain") <= ob.precip_1h <= cfg["quality"]["max_hourly_precip"]:
         # P is the total since the last :5x METAR, so a SPECI covers under an hour.
         add("heavy_rain", ob.precip_1h, f"reports {ob.precip_1h:.2f} in of precipitation within the hour")
 
@@ -201,7 +213,24 @@ def fresh(event, cfg, state):
     return "step" in r and event.kind != "blizzard_ob" and event.value >= last["value"] + r["step"]
 
 
-def find(obs, now, cfg, state):
+def temp_ok(ob, obs, cfg, stations):
+    """Compare with the median of nearby stations. Too few neighbors: accept."""
+    q, here = cfg["quality"], stations.get(ob.id)
+    if cfg["stations"].get(ob.id, {}).get("alpine") or not here or "lat" not in here:
+        return True
+    near = {}
+    for o in obs:
+        s = stations.get(o.id)
+        if o.id == ob.id or o.temp_f is None or not s or abs(s["lat"] - here["lat"]) > 2 \
+                or abs(o.time - ob.time) > timedelta(minutes=75):
+            continue
+        dx = (s["lon"] - here["lon"]) * math.cos(math.radians(here["lat"]))
+        if 111.2 * math.hypot(dx, s["lat"] - here["lat"]) <= q["neighbor_km"]:
+            near[o.id] = o.temp_f
+    return len(near) < 3 or abs(ob.temp_f - median(near.values())) <= q["max_temp_departure"]
+
+
+def find(obs, now, cfg, state, stations):
     """Postable events for this scan, most significant first. Does not mark them posted."""
     oldest = now - timedelta(minutes=cfg["posting"]["max_age_minutes"])
     obs = [o for o in obs if o.time <= now + timedelta(minutes=10) and o.id not in cfg["region"]["exclude"]]
@@ -214,6 +243,7 @@ def find(obs, now, cfg, state):
         if cur is None or (e.value, -e.time.timestamp()) > (cur.value, -cur.time.timestamp()):
             best[e.key] = e
     new = [e for e in best.values() if fresh(e, cfg, state)]
+    new = [e for e in new if e.kind not in ("cold", "heat", "wind_chill") or temp_ok(e.ob, obs, cfg, stations)]
     # A verified blizzard says everything these would.
     verified = {e.ob.id for e in new if e.kind == "blizzard"}
     bz_ob = {e.ob.id for e in new if e.kind == "blizzard_ob"} | verified
@@ -243,36 +273,41 @@ def prune(state, now):
 
 
 def render(event, stations, cfg):
-    """Post text plus hashtag, at most 300 characters."""
+    """Post text, at most 300 characters."""
     ob, p = event.ob, cfg["posting"]
     s = stations[ob.id]
     head = f"{s['name'].upper()}, {s['state']} ({ob.id}) {event.what} at {clock(event.time, s['tz'])}"
     if event.kind == "blizzard":
         head = f"{s['name'].upper()}, {s['state']} ({ob.id}) {event.what}"
-    tag = f"#{s['state']}wx" if p["state_hashtag"] else ""
-    room = 300 - len(head) - (len(tag) + 2 if tag else 0) - 2
+    room = 300 - len(head) - 2
     parts = [head]
     if p["include_metar"] and room > 40:
         parts.append(ob.raw if len(ob.raw) <= room else ob.raw[:room - 1].rsplit(" ", 1)[0] + "…")
-    if tag:
-        parts.append(tag)
-    return "\n\n".join(parts), tag
+    return "\n\n".join(parts)
 
 
-def summary(obs, now, cfg, stations):
-    """Top gusts of the past 24 h, or None on a quiet day."""
-    d, best = cfg["daily_summary"], {}
+def note_gusts(obs, now, cfg, state):
+    """Keep each station's strong gusts by hour, so the daily list needs no extra download."""
+    log = state.setdefault("gusts", {})
     for ob in obs:
         w = top_wind(ob, cfg)
-        if w and now - timedelta(hours=24) <= w[2] <= now and ob.id not in cfg["region"]["exclude"] \
-                and (ob.id not in best or w[0] > best[ob.id][0]):
-            best[ob.id] = w
-    if not any(w[0] >= d["min_gust"] for i, w in best.items() if i not in cfg["stations"]):
+        if w and w[0] >= cfg["daily_summary"]["min_gust"] and w[2] <= now and ob.id not in cfg["region"]["exclude"]:
+            hours, h = log.setdefault(ob.id, {}), str(int(w[2].timestamp() // 3600))
+            hours[h] = max(hours.get(h, 0), w[0])
+    old = int(now.timestamp() // 3600) - 24
+    log = {s: {h: g for h, g in v.items() if int(h) >= old} for s, v in log.items()}
+    state["gusts"] = {s: v for s, v in log.items() if v}
+
+
+def summary(cfg, stations, state):
+    """Top gusts of the past 24 h, or None on a quiet day."""
+    best = {s: max(v.values()) for s, v in state.get("gusts", {}).items() if s in stations}
+    if not any(s not in cfg["stations"] for s in best):
         return None
-    lines = ["Highest wind gusts, past 24 hours:", ""]
-    for sid, w in sorted(best.items(), key=lambda x: -x[1][0])[:d["top"]]:
+    lines = ["Highest US wind gusts, past 24 hours:", ""]
+    for sid, kt in sorted(best.items(), key=lambda x: -x[1])[:cfg["daily_summary"]["top"]]:
         s = stations[sid]
-        line = f"{s['name']}, {s['state']} ({sid}): {w[0]} kt ({mph(w[0])})"
+        line = f"{s['name']}, {s['state']} ({sid}): {kt} kt ({mph(kt)})"
         if len("\n".join(lines + [line])) > 300:
             break
         lines.append(line)

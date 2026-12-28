@@ -2,6 +2,7 @@
 """Rebuild stations.json for the states in config.toml. Names already in the file are kept,
 so hand corrections (IEM has a few typos) survive."""
 import json
+import re
 import time
 import tomllib
 from pathlib import Path
@@ -15,9 +16,12 @@ for st in tomllib.loads((HERE / "config.toml").read_text())["region"]["states"]:
     for f in json.loads(_get(f"https://mesonet.agron.iastate.edu/geojson/network/{st}_ASOS.geojson"))["features"]:
         p = f["properties"]
         if p["online"]:
-            name = " ".join(p["sname"].replace("/", " / ").split())
+            name = re.sub(r"\((?:was [^)]*|asos|awos)\)|\b(?:arpt|airport)\b", " ", p["sname"], flags=re.I)
+            name = re.sub(r"\s*/\s*", "/", " ".join(name.replace("_", " ").split())).strip(" -/")
             name = old.get(p["sid"], {}).get("name") or (name.title() if name.isupper() else name)
-            out[p["sid"]] = {"name": name, "state": p["state"], "tz": p["tzname"]}
-    time.sleep(5)
+            out[p["sid"]] = {"name": name, "state": p["state"], "tz": p["tzname"],
+                             "lat": round(f["geometry"]["coordinates"][1], 3),
+                             "lon": round(f["geometry"]["coordinates"][0], 3)}
+    time.sleep(2)
 (HERE / "stations.json").write_text(json.dumps(out, indent=0, sort_keys=True) + "\n")
 print(len(out), "stations")

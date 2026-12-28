@@ -1,7 +1,12 @@
-"""Fetch raw METAR/SPECI reports. IEM first (every report), AWC as backup (latest per station)."""
+"""Fetch raw METAR/SPECI reports.
+
+AWC cache: one small file with the current report from every station. Used for the frequent scans.
+IEM: every report including SPECIs, 10 states per request. Used to catch up when a run starts, and as backup.
+"""
 import csv
 import gzip
 import io
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -54,29 +59,61 @@ def ob_time(ddhhmm, now):
     return None
 
 
+REPORT = re.compile(r"^(?:(?:METAR|SPECI) )?(?:COR )?([A-Z][A-Z0-9]{3}) (\d{6})Z ")
+
+
 def read_awc(text, stations, now):
-    rows = list(csv.reader(io.StringIO(text)))
-    head = next((i for i, r in enumerate(rows) if "raw_text" in r), None)
-    if head is None:
-        raise ValueError("unexpected AWC file")
-    col, out = rows[head].index("raw_text"), []
-    for r in rows[head + 1:]:
-        tok = [t for t in r[col].split() if t not in ("METAR", "SPECI", "COR")] if len(r) > col else []
-        if len(tok) < 3 or len(tok[1]) != 7 or not tok[1][:6].isdigit():
+    """Finds the raw report in each row by its shape, so column order does not matter."""
+    out = []
+    for row in csv.reader(io.StringIO(text)):
+        m = next((m for c in row[:4] if (m := REPORT.match(c))), None)
+        if not m:
             continue
-        sid = tok[0][1:] if tok[0][0] == "K" and tok[0][1:] in stations else tok[0]
-        if sid in stations and (t := ob_time(tok[1], now)):
-            out.append(parse(r[col], sid, t))
+        icao, t = m[1], ob_time(m[2], now)
+        sid = icao[1:] if icao[0] == "K" and icao[1:] in stations else icao
+        if sid in stations and t:
+            out.append(parse(m.string, sid, t))
     return out
 
 
-def current(states, stations, hours, now):
+def awc(stations, now):
+    obs = read_awc(gzip.decompress(_get(AWC)).decode("utf-8", "replace"), stations, now)
+    new = {o.id for o in obs if now - o.time < timedelta(hours=2)}
+    if len(new) < len(stations) * 0.4:
+        raise ValueError(f"AWC file has recent reports from only {len(new)} of {len(stations)} stations")
+    return obs
+
+
+def _iem(states, stations, **window):
+    """All states, 10 per request (IEM's limit), spaced out to respect its rate limit."""
+    out, failed = [], 0
+    for i in range(0, len(states), 10):
+        if i:
+            time.sleep(6)
+        try:
+            out += read_iem(_get(iem_url(states[i:i + 10], **window)).decode(), stations)
+        except Exception as e:
+            failed += 1
+            print(f"IEM failed for {' '.join(states[i:i + 10])}: {e}", flush=True)
+    if failed and not out:
+        raise RuntimeError("IEM returned nothing")
+    return out
+
+
+def current(states, stations, now, catch_up):
+    """catch_up: get every report from the past 4 h instead of only the latest ones."""
+    if catch_up:
+        try:
+            return _iem(states, stations, hours=4), "IEM"
+        except Exception as e:
+            print(f"{e}; using AWC")
+            return awc(stations, now), "AWC"
     try:
-        return read_iem(_get(iem_url(states, hours=hours)).decode(), stations), "IEM"
+        return awc(stations, now), "AWC"
     except Exception as e:
-        print(f"IEM failed ({e}); trying AWC")
-    return read_awc(gzip.decompress(_get(AWC)).decode(), stations, now), "AWC"
+        print(f"AWC failed ({e}); using IEM")
+        return _iem(states, stations, hours=1), "IEM"
 
 
 def archive(states, stations, start, end):
-    return read_iem(_get(iem_url(states, start=start, end=end)).decode(), stations)
+    return _iem(states, stations, start=start, end=end)

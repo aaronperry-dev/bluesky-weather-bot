@@ -2,7 +2,11 @@
 
 [region]
 # After changing this list, run: python3 build_stations.py
-states = ["ME", "NH", "VT", "MA", "RI", "CT"]
+states = [
+  "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY",
+  "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND",
+  "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+]
 exclude = []            # station IDs to ignore, e.g. ["1P1"]
 
 [posting]
@@ -12,7 +16,6 @@ max_minor_per_day = 40      # of those, at most this many from the "minor" kinds
                             # big storm never uses up the day before its peak
 minor = ["blizzard_ob", "heavy_snow", "pressure_change", "wind_chill"]
 max_age_minutes = 180       # never post an observation older than this
-state_hashtag = true        # adds a clickable #MAwx, #NHwx, ...
 include_metar = true
 
 # value    = post at or beyond this
@@ -52,7 +55,7 @@ step = 1
 cooldown = 6
 
 [events.heavy_snow]     # +SN with visibility at or below this many miles
-enabled = true
+enabled = false         # off: automated sites often report dense freezing fog as +SN
 value = 0.25
 cooldown = 12
 
@@ -94,23 +97,26 @@ cooldown = 18
 
 [events.heat]           # air temperature, F
 enabled = true
-value = 100
+value = 112
 step = 2
 cooldown = 18
 
-[daily_summary]         # top gusts of the past 24 h
+[daily_summary]         # top gusts of the past 24 h, nationwide
 enabled = true
 hour = 21               # first scan at or after this hour, US Eastern
-min_gust = 45           # kt; skipped on quiet days (stations under [stations.*] don't count)
+min_gust = 50           # kt; skipped on quiet days (stations under [stations.*] don't count)
 top = 6
 
 [quality]               # same limits as the atlas
 max_wind = 90           # kt; anything higher is treated as spurious
 max_gust_spread = 45    # kt above the sustained wind
+max_temp_departure = 30 # F from the median of nearby stations
+neighbor_km = 150
+max_hourly_precip = 5.0 # in
+max_hourly_ice = 0.75   # in
 
-[watch]                 # keep polling inside one job while weather is active
-trigger_gust = 40       # kt
-interval_seconds = 180
+[watch]
+interval_seconds = 120
 
 # Summits need their own numbers. "skip" turns event types off for that station.
 [stations.MWN]
@@ -119,3 +125,49 @@ gust = 87               # kt = 100 mph
 wind_chill = -80
 cold = -35
 skip = ["blizzard", "heavy_snow", "low_pressure", "pressure_change"]
+
+# State-level thresholds, where the national number would be routine or never reached.
+[states.AK]
+cold = -50
+wind_chill = -65
+low_pressure = 950
+gust = 60
+
+[states.ME]
+heat = 100
+
+[states.NH]
+heat = 100
+
+[states.VT]
+heat = 100
+
+[states.MA]
+heat = 100
+
+[states.RI]
+heat = 100
+
+[states.CT]
+heat = 100
+
+[states.NY]
+heat = 100
+
+[states.PA]
+heat = 100
+
+[states.NJ]
+heat = 100
+
+[states.MI]
+heat = 100
+
+[states.WI]
+heat = 100
+
+[states.MN]
+heat = 100
+
+[states.WA]
+heat = 100

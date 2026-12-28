@@ -9,10 +9,11 @@ import pytest
 import bot
 import events
 import sources
-from bluesky import Bluesky
+from bluesky import Bluesky, LoginError
 from metar import parse
 
 CFG = bot.load_config()
+CFG["events"]["heavy_snow"]["enabled"] = True
 ST = json.loads((Path(bot.HERE) / "stations.json").read_text())
 U = timezone.utc
 MVY = ("KMVY 281905Z 07031G51KT 1 3/4SM R24/6000VP6000FT RA BR OVC005 11/11 A2950 "
@@ -30,9 +31,9 @@ def kinds(raw, sid="BOS"):
 def test_reference_report():
     o = parse(MVY, "MVY", datetime(2026, 12, 28, 19, 5, tzinfo=U))
     e, = events.detect(o, CFG)
-    text, tag = events.render(e, ST, CFG)
+    text = events.render(e, ST, CFG)
     assert text.startswith("MARTHA'S VINEYARD, MA (MVY) reports gust of 51 kt (58.7 mph) from NE at 2:03 PM EST (1903Z)")
-    assert MVY in text and text.endswith("#MAwx") and len(text) <= 300
+    assert text.endswith(MVY) and "#" not in text and len(text) <= 300
     assert o.vis == 1.75 and o.wx == ["RA", "BR"] and o.temp_f == pytest.approx(51.98)
 
 
@@ -55,8 +56,8 @@ def test_peak_wind_before_midnight():
 
 
 def test_event_types():
-    k = kinds("KBOS 151254Z 36020G35KT 1/8SM +TSSN BLSN VV002 M02/M04 A2850 RMK AO2 SLP652 SNINCR 3/14 I6050 58135")
-    assert set(k) == {"thundersnow", "heavy_snow", "snow_rate", "blizzard_ob", "low_pressure", "ice", "pressure_change"}
+    k = kinds("KBOS 151254Z 36020G35KT 1/8SM +TSSN BLSN VV002 M02/M04 A2850 RMK AO2 SLP652 SNINCR 3/14 58135")
+    assert set(k) == {"thundersnow", "heavy_snow", "snow_rate", "blizzard_ob", "low_pressure", "pressure_change"}
     assert set(kinds("KBOS 151254Z 18020KT 1SM +TSRAGR BKN010CB 20/18 A2950 RMK GR 1 3/4 P0150")) == {"hail", "heavy_rain"}
     assert set(kinds("KBOS 151254Z 18020KT 1SM +FC TSRA BKN010CB 20/18 A2950 RMK TORNADO B25 N MOV E")) == {"tornado"}
     assert kinds("KBOS 151254Z 18010KT 10SM VCTS SCT050 20/18 A2990 RMK AO2 TSNO") == {}
@@ -85,7 +86,7 @@ def run(series, state=None):
     for m, body in series:
         t = t0 + timedelta(minutes=m)
         obs.append(parse(f"KBOS {t:%d%H%M}Z {body}", "BOS", t))
-        for e in events.find([o for o in obs if t - o.time < timedelta(hours=4)], t, CFG, state):
+        for e in events.find([o for o in obs if t - o.time < timedelta(hours=4)], t, CFG, state, ST):
             events.mark(e, state)
             out.append((m, e.kind, e.value))
     return out
@@ -118,7 +119,7 @@ def test_minor_posts_cannot_exhaust_the_day():
     sent = []
     obs = [ob("KBOS 151254Z 36020G25KT 1/4SM +SN VV002 M05/M08 A2950"),
            ob("KPVD 151254Z 36040G55KT 1SM SN VV002 M05/M08 A2950", "PVD")]
-    bot.scan(obs, now, CFG, ST, st, lambda t, g: sent.append(t))
+    bot.scan(obs, now, CFG, ST, st, sent.append)
     assert len(sent) == 1 and "gust of 55" in sent[0]
 
 
@@ -133,7 +134,7 @@ def test_failed_post_is_retried():
 
 @pytest.mark.parametrize("prefix", ["", "SPECI "])
 def test_awc_backup_format(prefix):
-    csv = f"No errors\n\nraw_text,station_id,observation_time\n{prefix}{MVY},KMVY,x\nMETAR EGLL 281850Z 24010KT,EGLL,x\n"
+    csv = f"No errors\n\nraw_text,station_id,observation_time\n{prefix}{MVY},KMVY,x\nMETAR EGLL 281850Z 24010KT 10SM,EGLL,x\n"
     o, = sources.read_awc(csv, ST, datetime(2026, 12, 28, 19, 10, tzinfo=U))
     assert (o.id, o.gust, o.time) == ("MVY", 51, datetime(2026, 12, 28, 19, 5, tzinfo=U))
 
@@ -174,14 +175,11 @@ def server(monkeypatch):
     s.shutdown()
 
 
-def test_bluesky_post_facet_and_dedupe(server):
-    text = "BANGOR -45°F\n\n#MEwx"
-    assert Bluesky("h", "ok").post(text, "#MEwx")
-    f = server["posts"][0]["facets"][0]
-    i = f["index"]
-    assert text.encode()[i["byteStart"]:i["byteEnd"]] == b"#MEwx" and f["features"][0]["tag"] == "MEwx"
-    assert Bluesky("h", "ok").post(text, "#MEwx") is False and len(server["posts"]) == 1
-    with pytest.raises(RuntimeError, match="401"):
+def test_bluesky_post_dedupe_and_bad_login(server):
+    assert Bluesky("h", "ok").post("BANGOR -45°F")
+    assert "facets" not in server["posts"][0]
+    assert Bluesky("h", "ok").post("BANGOR -45°F") is False and len(server["posts"]) == 1
+    with pytest.raises(LoginError):
         Bluesky("h", "bad")
 
 
@@ -200,7 +198,66 @@ def test_live_run_end_to_end(server, monkeypatch, tmp_path):
     monkeypatch.setattr(sources, "current", lambda *a: ([parse(MVY, "MVY", t)], "IEM"))
     assert bot.run_live(CFG, ST, True, 0) == 0
     assert bot.run_live(CFG, ST, True, 0) == 0
-    assert len(server["posts"]) == 1 and server["logins"] == 1
+    assert len(server["posts"]) == 1 and server["logins"] == 2
     bot.STATE.unlink()                     # lost state must not cause a repeat
     assert bot.run_live(CFG, ST, True, 0) == 0
     assert len(server["posts"]) == 1
+
+
+def test_bad_login_and_missing_secrets_fail_loudly(server, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["bot.py", "--post"])
+    monkeypatch.delenv("BLUESKY_HANDLE", raising=False)
+    with pytest.raises(SystemExit, match="Not posting"):
+        bot.main()
+    monkeypatch.setenv("BLUESKY_HANDLE", "h"); monkeypatch.setenv("BLUESKY_APP_PASSWORD", "bad")
+    with pytest.raises(SystemExit, match="rejected"):
+        bot.main()
+
+
+def test_one_failed_scan_does_not_stop_the_run(server, monkeypatch, tmp_path):
+    monkeypatch.setenv("BLUESKY_HANDLE", "h"); monkeypatch.setenv("BLUESKY_APP_PASSWORD", "ok")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+    monkeypatch.setattr(bot, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(bot, "summary_due", lambda *a: False)
+    t, calls = datetime.now(U) - timedelta(minutes=5), []
+
+    def current(*a):
+        calls.append(a[3])
+        if len(calls) == 1:
+            raise RuntimeError("feed down")
+        return [parse(MVY, "MVY", t)], "AWC"
+    monkeypatch.setattr(sources, "current", current)
+    cfg = {**CFG, "watch": {"interval_seconds": 0.05}}
+    assert bot.run_live(cfg, ST, True, 0.004) == 0
+    assert calls[:3] == [True, True, False] and len(server["posts"]) == 1
+    assert "handoff=true" in (tmp_path / "out").read_text()
+
+
+def test_broken_sensors_are_ignored():
+    # All real reports from 27-28 Dec 2026
+    assert kinds("KPVG 280255Z 07010G15KT 10SM OVC010 13/13 A2985 RMK AO2 SLP299 P1000 61001 57054", "PVG") == {}
+    assert kinds("KTPF 272055Z AUTO 24008KT 4SM -RA OVC060 21/17 A2997 RMK AO2 RAB2045 P0240 T02070173", "TPF") == {}
+    assert kinds("PATA 272152Z 12003KT 10SM -SN BKN090 M21/M23 A2936 RMK AO2 SNB48 I1530 T12061233", "PATA") == {}
+    assert set(kinds("KBOS 151254Z 05010KT 2SM -FZRA OVC010 M01/M02 A2985 RMK AO2 I6050 T10111022")) == {"ice"}
+
+
+def test_temperature_needs_neighbor_support():
+    t = datetime(2026, 1, 15, 12, 54, tzinfo=U)
+    near = [parse(f"K{s} 151254Z 02005KT 10SM CLR M33/M36 A3010 RMK T13331360", s, t) for s in ("CON", "LEB", "MHT", "PWM")]
+    warm = [parse(f"K{s} 151254Z 02005KT 10SM CLR 10/M01 A3010 RMK T01001010", s, t) for s in ("CON", "LEB", "MHT", "PWM")]
+    izg = parse("KIZG 151254Z 00000KT 10SM CLR M36/M39 A3010 RMK T13561390", "IZG", t)
+    get = lambda others: {e.key for e in events.find([izg] + others, t, CFG, {}, ST)}
+    assert "cold:IZG" in get(near) and "cold:IZG" not in get(warm)
+
+
+def test_state_thresholds():
+    assert events.limit("PAFA", "cold", CFG) == -50 and events.limit("BOS", "heat", CFG) == 100
+    assert events.limit("PHX", "heat", CFG) == 112 and events.limit("MWN", "gust", CFG) == 87
+
+
+def test_daily_summary():
+    t, st = datetime(2026, 1, 15, 12, 54, tzinfo=U), {}
+    events.note_gusts([ob("KBOS 151254Z 04036G61KT 2SM RA OVC012 09/08 A2965")], t, CFG, st)
+    assert "Boston-Logan, MA (BOS): 61 kt (70.2 mph)" in events.summary(CFG, ST, st)
+    events.note_gusts([], t + timedelta(hours=26), CFG, st)
+    assert events.summary(CFG, ST, st) is None
