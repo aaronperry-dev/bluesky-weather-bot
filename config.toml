@@ -116,7 +116,7 @@ interval_seconds = 120
 # Summits need their own numbers. "skip" turns event types off for that station.
 [stations.MWN]
 alpine = true           # exempt from the [quality] limits
-gust = 87               # kt = 100 mph
+gust = 64               # kt = 74 mph, Category 1 hurricane force; gust or sustained wind
 wind_chill = -80
 cold = -35
 skip = ["blizzard", "heavy_snow", "low_pressure", "pressure_change"]
