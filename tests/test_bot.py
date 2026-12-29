@@ -292,7 +292,7 @@ def test_every_kind_renders():
 
 
 def test_long_report_is_kept_before_our_words():
-    e = events.Event("blizzard", ob("K" * 230), 3, datetime(2026, 1, 15, tzinfo=U), "Verified blizzard, 3+ hours", "Blizzard", "x" * 90)
+    e = events.Event("blizzard", ob("K" * 230), 3, datetime(2026, 1, 15, tzinfo=U), "Blizzard criteria met, 3+ hours", "Blizzard criteria met", "x" * 90)
     text = events.render(e, ST, CFG)
     assert text.endswith("K" * 230) and len(text) <= 300
 
@@ -450,3 +450,16 @@ def test_every_buoy_has_a_map_and_fits():
     for sid in ("46070", "44098", "51001", "41049", "45001", "41053"):
         e = events.Event("waves", buoy(sid, 0, waves=40.0), 40, datetime(2026, 1, 15, tzinfo=U), "40 ft (12.2 m) significant wave height", "40 ft waves")
         assert len(graphics.event_image(e, ALL, "Thu 1/15 12:00 AM EST (0000Z)")[0]) < 1_000_000
+
+
+def test_blizzard_conditions_and_criteria_never_clash():
+    t0, state, obs, posts = datetime(2026, 1, 15, 12, 0, tzinfo=U), {}, [], []
+    for m in range(54, 54 + 60 * 16, 20):                   # 16 hours of blizzard, three reports an hour
+        t = t0 + timedelta(minutes=m)
+        obs.append(parse(f"KBOS {t:%d%H%M}Z {BZ}", "BOS", t))
+        new = events.find([o for o in obs if t - o.time < timedelta(hours=4)], t, CFG, state, ST)
+        assert len(new) <= 1                                # never both at once
+        for e in new:
+            events.mark(e, state)
+            posts.append(e.head)
+    assert posts == ["Blizzard conditions"] + [f"Blizzard criteria met, {n}+ hours" for n in (3, 6, 9, 12, 15)]
