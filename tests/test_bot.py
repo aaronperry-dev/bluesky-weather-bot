@@ -280,7 +280,8 @@ def test_every_kind_renders():
             "KBOS 151254Z 31025KT 10SM CLR M33/M35 A3010 RMK AO2 T13331350", "KBOS 151254Z 31005KT 10SM CLR 39/20 A2990",
             "KBOS 151254Z 05010KT 2SM -FZRA OVC010 M01/M02 A2985 RMK AO2 I6050 T10111022",
             "KBOS 151254Z 05010KT 2SM -TSPL OVC010 M01/M02 A2985", "KBOS 151254Z 05010KT 2SM VA OVC010 10/02 A2985",
-            "KBOS 151254Z 05010KT 1/2SM FU OVC010 20/02 A2985", "KBOS 151254Z 05040G50KT 1/4SM +DS VV005 20/M02 A2985"]
+            "KBOS 151254Z 05010KT 1/2SM FU OVC010 20/02 A2985",
+            "KBOS 151254Z 05010KT 10SM CLR 05/02 A2985 RMK AO2 AURBO", "KBOS 151254Z 05040G50KT 1/4SM +DS VV005 20/M02 A2985"]
     seen = set()
     for r in raws:
         for e in events.detect(ob(r), CFG):
@@ -463,3 +464,12 @@ def test_blizzard_conditions_and_criteria_never_clash():
             events.mark(e, state)
             posts.append(e.head)
     assert posts == ["Blizzard conditions"] + [f"Blizzard criteria met, {n}+ hours" for n in (3, 6, 9, 12, 15)]
+
+
+def test_aurora():
+    # Real reports, 11 May 2024
+    mwn = kinds("KMWN 110249Z 11005KT 70SM BKN003 BKN010 M02/M04 RMK SH DSNT W-NW AURBO", "MWN")
+    assert set(mwn) == {"aurora"} and mwn["aurora"].detail == "Vis 70 mi"
+    geg = kinds("KGEG 110553Z 23010KT 10SM CLR 21/05 A3000 RMK AO2 SLP144 AURBO OHD T02110050", "GEG")["aurora"]
+    assert geg.head == "Aurora borealis reported" and geg.detail == "Overhead, vis 10 mi"
+    assert kinds("K6S8 102025Z AUTO 22007KT 10SM 19/06 A3020 RMK A01 LAUREL", "6S8") == {}
