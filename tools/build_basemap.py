@@ -36,7 +36,9 @@ REGIONS = {
     "conus": (-126.0, -65.5, 23.6, 50.4, 0.005, 8),
     "ak": (-189.0, -128.0, 50.0, 72.0, 0.008, 8),
     "hi": (-161.5, -153.5, 18.0, 23.0, 0.004, 9),
+    "ocean": (-189.0, -55.0, 5.0, 64.0, 0.025, 6),      # wide view for offshore buoys
 }
+DETAIL = [v for k, v in REGIONS.items() if k != "ocean"]
 PAPER, WATER = (250, 250, 248), (199, 217, 232)
 RAMP = [(-1, (150, 190, 130)), (150, (178, 208, 140)), (300, (214, 222, 158)), (450, (234, 220, 160)),
         (650, (222, 194, 142)), (900, (196, 160, 120)), (1200, (170, 136, 108)), (1500, (188, 176, 168)),
@@ -170,7 +172,7 @@ def simplify(pts, tol):
 
 def in_scope(lon, lat):
     lon = lon - 360 if lon > 0 else lon
-    return any(w <= lon <= e and s <= lat <= n for w, e, s, n, *_ in REGIONS.values())
+    return any(w <= lon <= e and s <= lat <= n for w, e, s, n, *_ in DETAIL)
 
 
 def clean(line, tol):
@@ -240,6 +242,20 @@ def towns():
     return sorted(out, key=lambda t: -t[3])
 
 
+def towns_ocean():
+    """Bigger towns of every country around the offshore map."""
+    import geonamescache
+    w, e, s, n, *_ = REGIONS["ocean"]
+    out = []
+    for c in geonamescache.GeonamesCache(min_city_population=1000).get_cities().values():
+        lon, lat, pop = c["longitude"], c["latitude"], c["population"]
+        lon = lon - 360 if lon > 0 else lon
+        if w < lon < e and s < lat < n and (pop > 15000 or c["countrycode"] in ("US", "BM", "PR", "VI") and pop > (2000 if lat > 50 else 8000)):
+            name = "Bermuda" if c["countrycode"] == "BM" else c["name"]
+            out.append([name, round(lon, 3), round(lat, 3), pop])
+    return sorted(out, key=lambda t: -t[3])
+
+
 def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(exist_ok=True)
@@ -249,12 +265,13 @@ def main():
     for name, (w, e, s, n, step, z) in REGIONS.items():
         el = elevation(w, e, s, n, step, z)
         water = ~rasterize(land, w, e, s, n, step) | rasterize(lakes, w, e, s, n, step)
-        Image.fromarray(relief(el, water, step, n, 2.2)).save(OUT / f"relief_{name}.jpg", quality=86, optimize=True)
+        Image.fromarray(relief(el, water, step, n, 6 if name == "ocean" else 2.2)).save(OUT / f"relief_{name}.jpg", quality=86, optimize=True)
         meta["regions"][name] = {"west": w, "east": e, "south": s, "north": n, "step": step}
         print(name, flush=True)
     lines = linework()
     (OUT / "lines.json").write_text(json.dumps(lines, separators=(",", ":")))
     (OUT / "towns.json").write_text(json.dumps(towns(), separators=(",", ":"), ensure_ascii=False))
+    (OUT / "towns_ocean.json").write_text(json.dumps(towns_ocean(), separators=(",", ":"), ensure_ascii=False))
     (OUT / "meta.json").write_text(json.dumps(meta, indent=1))
     for p in sorted(OUT.iterdir()):
         print(p.name, p.stat().st_size)
