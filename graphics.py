@@ -29,7 +29,7 @@ FOOTER_BG, FOOTER_TEXT = (244, 245, 247), (105, 110, 120)
 SKIP_TOWNS = {"The Bronx", "Bronx", "Brooklyn", "Queens", "Manhattan", "Staten Island"}
 GUSTS = [(50, (240, 160, 30)), (58, (232, 97, 28)), (65, (205, 33, 42)), (75, (178, 32, 140)), (100, (96, 40, 160))]
 WAVES = [(0, (20, 125, 150)), (25, (24, 90, 170)), (35, (90, 50, 165))]          # ft
-COLORS = {"thunder_ice": (150, 50, 170), "volcanic_ash": (88, 88, 96), "smoke": (128, 92, 66), "dust_storm": (182, 112, 40),
+COLORS = {"aurora": (18, 135, 95), "thunder_ice": (150, 50, 170), "volcanic_ash": (88, 88, 96), "smoke": (128, 92, 66), "dust_storm": (182, 112, 40),
           "blizzard": (214, 60, 130), "blizzard_ob": (214, 60, 130), "thundersnow": (124, 58, 190),
           "snow_rate": (70, 90, 205), "heavy_snow": (70, 90, 205), "ice": (150, 50, 170), "tornado": (205, 20, 30),
           "hail": (30, 140, 90), "heavy_rain": (20, 125, 70), "low_pressure": (95, 75, 60),

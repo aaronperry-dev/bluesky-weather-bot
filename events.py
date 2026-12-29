@@ -11,7 +11,7 @@ from metar import MPH, codes
 COMPASS = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split()
 # Lower posts first when a scan finds more than the cap allows.
 PRIORITY = {k: i for i, k in enumerate((
-    "tornado", "volcanic_ash", "blizzard", "thundersnow", "thunder_ice", "gust", "waves", "marine_gust", "hail", "snow_rate",
+    "tornado", "volcanic_ash", "blizzard", "thundersnow", "thunder_ice", "aurora", "gust", "waves", "marine_gust", "hail", "snow_rate",
     "blizzard_ob", "ice", "dust_storm", "heavy_rain", "low_pressure", "pressure_change", "heavy_snow", "smoke",
     "wind_chill", "cold", "heat"))}
 
@@ -156,6 +156,12 @@ def detect(ob, cfg):
         vis = f"vis {ob.vis_text} mi" if ob.vis is not None else ""
         add("volcanic_ash", 1, "Volcanic ash reported", "Volcanic ash", ", ".join(x for x in (" ".join(ob.wx), vis) if x),
             [("VIS", f"{ob.vis_text} mi")] if vis else [])
+
+    if on("aurora") and (m := re.search(r"\bAURBO\b( (?:OHD|OVHD))?", ob.remarks)):
+        vis = f"vis {ob.vis_text} mi" if ob.vis is not None else ""
+        text = ", ".join(x for x in ("overhead" if m[1] else "", vis) if x)
+        add("aurora", 1, "Aurora borealis reported", "Aurora borealis", text[:1].upper() + text[1:],
+            ([("SKY", "Overhead")] if m[1] else []) + ([("VIS", f"{ob.vis_text} mi")] if vis else []))
 
     # Fog, rain or snow could be what is cutting visibility, so these need to be the only cause reported.
     if ob.vis is not None and not wx & WET:

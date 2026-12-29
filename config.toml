@@ -59,6 +59,10 @@ cooldown = 6
 enabled = true
 cooldown = 12
 
+[events.aurora]         # AURBO remark, added by human observers
+enabled = true
+cooldown = 12           # one post per station per night
+
 [events.smoke]          # FU, or HZ dense enough to matter, with no fog or precipitation reported
 enabled = true
 value = 1.0             # visibility in miles, at or below

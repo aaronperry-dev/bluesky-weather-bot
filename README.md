@@ -42,6 +42,7 @@ Defaults, all in `config.toml`:
 | Hail | GR | after 3 h |
 | Thunder with sleet or freezing rain | TS with PL or FZRA, 40F or colder | after 6 h |
 | Volcanic ash | VA | after 12 h |
+| Aurora borealis | AURBO in the remarks | after 12 h |
 | Smoke or dense haze | FU or HZ, visibility 1 mi or less | 1/2 mi lower, or after 12 h; one per 100 miles |
 | Dust storm | DS, SS or blowing dust or sand, visibility 1/2 mi or less | 1/4 mi lower, or after 12 h; one per 100 miles |
 | Buoy waves | significant height 30 ft Pacific and Alaska, 25 Hawaii, 20 Atlantic, Gulf and Caribbean, 15 Great Lakes | 5 ft higher, or after 12 h; one per 150 miles |
