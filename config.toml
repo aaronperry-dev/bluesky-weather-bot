@@ -14,7 +14,7 @@ max_posts_per_scan = 8      # extra events wait for the next scan, most signific
 max_posts_per_day = 120     # hard stop in any 24 h
 max_minor_per_day = 40      # of those, at most this many from the "minor" kinds below, so a
                             # big storm never uses up the day before its peak
-minor = ["blizzard_ob", "heavy_snow", "pressure_change", "wind_chill"]
+minor = ["blizzard_ob", "heavy_snow", "pressure_change", "wind_chill", "smoke", "dust_storm"]
 max_age_minutes = 180       # never post an observation older than this
 images = true               # map graphic on every post
 map_height_degrees = 1.9    # degrees of latitude shown; smaller zooms in
@@ -22,6 +22,8 @@ map_height_degrees = 1.9    # degrees of latitude shown; smaller zooms in
 # value    = post at or beyond this
 # step     = inside the cooldown, post again only if it beats the last post by this much
 # cooldown = hours
+# spacing_miles = other stations this close count as the same event, so one storm or smoke plume
+#                 gives one post per area instead of one per station
 [events.gust]
 enabled = true
 value = 50              # kt (58 mph); posts show mph first
@@ -48,6 +50,45 @@ cooldown = 3
 [events.thundersnow]    # TS with SN in the same report
 enabled = true
 cooldown = 6
+
+[events.thunder_ice]    # TS with sleet (PL) or freezing rain (FZRA), 40F or colder
+enabled = true
+cooldown = 6
+
+[events.volcanic_ash]   # VA
+enabled = true
+cooldown = 12
+
+[events.smoke]          # FU, or HZ dense enough to matter, with no fog or precipitation reported
+enabled = true
+value = 1.0             # visibility in miles, at or below
+step = 0.5              # post again if visibility drops this much further
+cooldown = 12
+spacing_miles = 100
+haze = true             # automated stations report smoke as HZ, so without this most wildfire smoke is missed
+haze_min_temp = 40      # F; in cold air HZ at low visibility is often undetected snow or fog
+
+[events.dust_storm]     # DS, SS, blowing dust or sand
+enabled = true
+value = 0.5             # visibility in miles, at or below
+step = 0.25
+haze_wind = 30          # kt; automated HZ with wind or gusts this strong counts as dust, not smoke
+cooldown = 12
+spacing_miles = 100
+
+[events.waves]          # NDBC significant wave height (average of the highest third), feet
+enabled = true
+value = 30              # Pacific and Alaska; other waters are set under [states] below
+step = 5
+cooldown = 12
+spacing_miles = 150
+
+[events.marine_gust]    # NDBC buoys and coastal stations, kt
+enabled = true
+value = 55              # 63 mph
+step = 5
+cooldown = 12
+spacing_miles = 100
 
 [events.snow_rate]      # SNINCR remark, inches in the past hour
 enabled = true
@@ -110,6 +151,13 @@ neighbor_km = 150
 max_hourly_precip = 5.0 # in
 max_hourly_ice = 0.75   # in
 
+[buoys]
+enabled = true
+interval_minutes = 6    # NDBC updates its files about every 5 minutes
+confirm_ratio = 0.6     # another report from the buoy within 2 h must reach this share of the value
+max_waves = 65          # ft; the highest ever measured by a buoy is 62
+max_gust = 150          # kt
+
 [watch]
 interval_seconds = 120
 
@@ -122,6 +170,19 @@ cold = -35
 skip = ["blizzard", "heavy_snow", "low_pressure", "pressure_change"]
 
 # State-level thresholds, where the national number would be routine or never reached.
+# Buoys use their waters in place of a state.
+[states.Atlantic]
+waves = 20
+
+[states."Gulf and Caribbean"]
+waves = 20
+
+[states."Great Lakes"]
+waves = 15
+
+[states.Hawaii]
+waves = 25
+
 [states.AK]
 cold = -50
 wind_chill = -65

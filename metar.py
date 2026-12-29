@@ -4,9 +4,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 WIND = re.compile(r"^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$")
-WX = re.compile(r"^(?:[-+]|VC)?(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|"
+WX = re.compile(r"^(?:[-+]|VC)?(?:TS)?(?:MI|PR|BC|DR|BL|SH|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|"
                 r"BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*$")
 MPH = 1.150779
+
+
+def codes(token):
+    """'+TSRAGR' -> ['TS', 'RA', 'GR']. Vicinity (VC) groups are not at the station, so they give nothing."""
+    t = token.lstrip("+-")
+    return [] if t.startswith("VC") else [t[i:i + 2] for i in range(0, len(t), 2)]
 
 
 @dataclass
@@ -25,6 +31,7 @@ class Ob:
     vis_text: str = ""
     wx: list = field(default_factory=list)
     temp_f: float | None = None
+    spread_c: int | None = None       # temperature minus dew point
     slp: float | None = None
     tendency: float | None = None     # mb / 3 h, signed
     precip_1h: float | None = None
@@ -83,9 +90,11 @@ def parse(raw, sid, time):
             ob.vis, ob.vis_text = v
         elif t == "0000" and ob.vis is None:
             ob.vis, ob.vis_text = 0.0, "0"
-        elif (m := re.fullmatch(r"(M?)(\d{2})/(?:M?\d{2})?", t)):
+        elif (m := re.fullmatch(r"(M?)(\d{2})/(?:(M?)(\d{2}))?", t)):
             c = int(m[2]) * (-1 if m[1] else 1)
             ob.temp_f = c * 1.8 + 32
+            if m[4]:
+                ob.spread_c = c - int(m[4]) * (-1 if m[3] else 1)
         elif t not in ("AUTO", "COR") and len(t) >= 2 and WX.match(t):
             ob.wx.append(t)
         elif (m := re.fullmatch(r"A(\d{4})", t)):

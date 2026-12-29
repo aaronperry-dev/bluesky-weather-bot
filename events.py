@@ -6,13 +6,14 @@ from datetime import datetime, timedelta
 import re
 from zoneinfo import ZoneInfo
 
-from metar import MPH
+from metar import MPH, codes
 
 COMPASS = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split()
 # Lower posts first when a scan finds more than the cap allows.
-PRIORITY = {"tornado": 0, "blizzard": 1, "thundersnow": 2, "gust": 3, "hail": 4, "snow_rate": 5,
-            "blizzard_ob": 6, "ice": 7, "heavy_rain": 8, "low_pressure": 9, "pressure_change": 10,
-            "heavy_snow": 11, "wind_chill": 12, "cold": 13, "heat": 14}
+PRIORITY = {k: i for i, k in enumerate((
+    "tornado", "volcanic_ash", "blizzard", "thundersnow", "thunder_ice", "gust", "waves", "marine_gust", "hail", "snow_rate",
+    "blizzard_ob", "ice", "dust_storm", "heavy_rain", "low_pressure", "pressure_change", "heavy_snow", "smoke",
+    "wind_chill", "cold", "heat"))}
 
 
 @dataclass
@@ -84,11 +85,19 @@ def hour_bin(t):
     return int((t + timedelta(minutes=10)).timestamp() // 3600)
 
 
+# precipitation and fog
+WET = {"DZ", "RA", "SN", "SG", "IC", "PL", "GR", "GS", "UP", "FG"}
+DUST = {"DS", "SS", "DU", "SA"}
+
+
+def _wind_text(ob):
+    knots = f"{ob.wind}{f'G{ob.gust}' if ob.gust else ''} kt"
+    return f"{mph(ob.wind)}{f' gusting {mph(ob.gust)}' if ob.gust else ''} ({knots})"
+
+
 def _storm(ob):
     """Wind and visibility, as post text and as image facts."""
-    gust = f" gusting {mph(ob.gust)}" if ob.gust else ""
-    knots = f"{ob.wind}{f'G{ob.gust}' if ob.gust else ''} kt"
-    return f"Wind {mph(ob.wind)}{gust} ({knots}), vis {ob.vis_text} mi, {' '.join(ob.wx)}", \
+    return f"Wind {_wind_text(ob)}, vis {ob.vis_text} mi, {' '.join(ob.wx)}", \
         [("GUST" if ob.gust else "WIND", mph(ob.max_wind)), ("VIS", f"{ob.vis_text} mi")]
 
 
@@ -134,6 +143,41 @@ def detect(ob, cfg):
     if on("thundersnow") and snow and any("TS" in w and not w.startswith("VC") for w in ob.wx):
         vis = ob.vis_text or "?"
         add("thundersnow", 1, "Thundersnow", "Thundersnow", f"{' '.join(ob.wx)}, vis {vis} mi", [("VIS", f"{vis} mi")])
+
+    wx = {c for w in ob.wx for c in codes(w)}
+    if on("thunder_ice") and "TS" in wx and not snow and ob.temp_f is not None and ob.temp_f <= 40:
+        ice = "sleet" if "PL" in wx else "freezing rain" if "FZ" in wx and "RA" in wx else ""
+        if ice:
+            add("thunder_ice", 1, f"Thunder with {ice}", f"Thunder + {ice}", f"{' '.join(ob.wx)}, {temp(ob.temp_f)}",
+                [("AIR", f"{ob.temp_f:.0f}°F")])
+
+    if on("volcanic_ash") and "VA" in wx:
+        vis = f"vis {ob.vis_text} mi" if ob.vis is not None else ""
+        add("volcanic_ash", 1, "Volcanic ash reported", "Volcanic ash", ", ".join(x for x in (" ".join(ob.wx), vis) if x),
+            [("VIS", f"{ob.vis_text} mi")] if vis else [])
+
+    # Fog, rain or snow could be what is cutting visibility, so these need to be the only cause reported.
+    if ob.vis is not None and not wx & WET:
+        seen = f"{ob.vis_text} mi ({max(ob.vis, 0) * 1.609:.1f} km) visibility in"
+        facts = [("VIS", f"{ob.vis_text} mi")]
+        gust = f"Wind {_wind_text(ob)}" if ob.wind else ""
+        # Automated stations report smoke, dust and haze all as HZ. Strong wind points to dust.
+        dusty, windy = wx & DUST, ob.max_wind >= ev["dust_storm"]["haze_wind"]
+        hz = "HZ" in wx and ev["smoke"]["haze"] and ob.temp_f is not None and ob.temp_f >= ev["smoke"]["haze_min_temp"]
+        # Nearly saturated air means fog; visibility jumping up to 3+ miles means a sensor problem or a passing puff.
+        jumpy = re.search(r"\bVIS [M\d/ ]+V(\d+)", ob.remarks)
+        hz = hz and (ob.spread_c is None or ob.spread_c >= 3) and not (jumpy and int(jumpy[1]) >= 3)
+        auto = " AUTO " in ob.raw
+        if dusty or (hz and windy and "FU" not in wx):
+            if on("dust_storm") and ob.vis <= lim("dust_storm"):
+                what = "dust" if wx & {"DS", "DU"} else "sand"
+                what = f"a {what} storm" if wx & {"DS", "SS"} else f"blowing {what}" if "BL" in wx and dusty else \
+                    what if dusty else "haze or dust"
+                add("dust_storm", -ob.vis, f"{seen} {what}", f"{ob.vis_text} mi vis", gust,
+                    facts + ([("GUST" if ob.gust else "WIND", mph(ob.max_wind))] if ob.wind else []))
+        elif on("smoke") and ob.vis <= lim("smoke") and ("FU" in wx or hz):
+            what = "smoke" if "FU" in wx else "haze or smoke" if auto else "haze"
+            add("smoke", -ob.vis, f"{seen} {what}", f"{ob.vis_text} mi vis", " ".join(ob.wx), facts)
 
     if on("snow_rate") and ob.snincr and ob.snincr[0] >= lim("snow_rate"):
         rate, depth = ob.snincr
@@ -223,20 +267,54 @@ def blizzard_runs(obs, cfg, state):
     return out
 
 
+def murky(obs, state):
+    """Remember when each station had smoke or haze with visibility of 3 miles or less."""
+    seen = state.setdefault("murky", {})
+    for o in obs:
+        if o.vis is not None and o.vis <= 3 and {"HZ", "FU"} & {c for w in o.wx for c in codes(w)}:
+            t = o.time.isoformat()
+            if t not in seen.setdefault(o.id, []):
+                seen[o.id].append(t)
+    return seen
+
+
+def lasting(event, seen):
+    """A report with only HZ needs a second one 15 min to 2 h apart; a single one is often a sensor blip."""
+    if event.kind not in ("smoke", "dust_storm") or (DUST | {"FU"}) & {c for w in event.ob.wx for c in codes(w)}:
+        return True
+    return any(timedelta(minutes=15) <= abs(event.time - datetime.fromisoformat(t)) <= timedelta(hours=2)
+               for t in seen.get(event.ob.id, []))
+
+
 def rule(kind, cfg):
     return cfg["events"]["blizzard" if kind == "blizzard_ob" else kind]
 
 
-def fresh(event, cfg, state):
-    """Has this not been covered by an earlier post?"""
-    last = state.setdefault("last", {}).get(event.key)
-    if not last:
-        return True
-    r = rule(event.kind, cfg)
-    gap = event.time - datetime.fromisoformat(last["time"])
-    if gap >= timedelta(hours=r["cooldown"]):
+def miles(a, b):
+    lon = (a["lon"] - b["lon"] + 180) % 360 - 180
+    return 69.1 * math.hypot(a["lat"] - b["lat"], lon * math.cos(math.radians((a["lat"] + b["lat"]) / 2)))
+
+
+def beats(event, last, r):
+    """Is this far enough past an earlier post, in time or in strength?"""
+    if event.time - datetime.fromisoformat(last["time"]) >= timedelta(hours=r["cooldown"]):
         return True
     return "step" in r and event.kind != "blizzard_ob" and event.value >= last["value"] + r["step"]
+
+
+def fresh(event, cfg, state, places=None):
+    """Has this not been covered by an earlier post, from this station or (if the event has a spacing) one nearby?"""
+    past, r = state.setdefault("last", {}), rule(event.kind, cfg)
+    if event.key in past and not beats(event, past[event.key], r):
+        return False
+    if places and r.get("spacing_miles"):
+        here = places[event.ob.id]
+        for key, last in past.items():
+            kind, sid = key.split(":", 1)
+            if kind == event.kind and sid != event.ob.id and sid in places \
+                    and miles(here, places[sid]) < r["spacing_miles"] and not beats(event, last, r):
+                return False
+    return True
 
 
 def temp_ok(ob, obs, cfg, stations):
@@ -256,26 +334,35 @@ def temp_ok(ob, obs, cfg, stations):
     return len(near) < 3 or abs(ob.temp_f - median(near.values())) <= q["max_temp_departure"]
 
 
-def find(obs, now, cfg, state, stations):
-    """Postable events for this scan, most significant first. Does not mark them posted."""
+def find(obs, now, cfg, state, stations, extra=()):
+    """Postable events for this scan, most significant first. Does not mark them posted.
+
+    stations: every place an event can come from. extra: events found elsewhere (buoys).
+    """
     oldest = now - timedelta(minutes=cfg["posting"]["max_age_minutes"])
     obs = [o for o in obs if o.time <= now + timedelta(minutes=10) and o.id not in cfg["region"]["exclude"]]
-    best = {}
-    for e in [e for o in obs for e in detect(o, cfg)] + blizzard_runs(obs, cfg, state):
-        if e.time < oldest:
+    best, seen = {}, murky(obs, state)
+    for e in [e for o in obs for e in detect(o, cfg)] + blizzard_runs(obs, cfg, state) + list(extra):
+        if e.time < oldest or not lasting(e, seen):
             continue
         cur = best.get(e.key)
         # Highest value wins; on a tie, the earliest report.
         if cur is None or (e.value, -e.time.timestamp()) > (cur.value, -cur.time.timestamp()):
             best[e.key] = e
-    new = [e for e in best.values() if fresh(e, cfg, state)]
+    new = [e for e in best.values() if fresh(e, cfg, state, stations)]
     new = [e for e in new if e.kind not in ("cold", "heat", "wind_chill") or temp_ok(e.ob, obs, cfg, stations)]
     # A verified blizzard says everything these would.
     verified = {e.ob.id for e in new if e.kind == "blizzard"}
     bz_ob = {e.ob.id for e in new if e.kind == "blizzard_ob"} | verified
     new = [e for e in new if not (e.kind == "blizzard_ob" and e.ob.id in verified)
            and not (e.kind == "heavy_snow" and e.ob.id in bz_ob)]
-    return sorted(new, key=lambda e: (PRIORITY[e.kind], -e.value))
+    # Within one scan, only the strongest report of an area counts for events with a spacing.
+    out, sofar = [], {"last": {}}
+    for e in sorted(new, key=lambda e: (PRIORITY[e.kind], -e.value)):
+        if fresh(e, cfg, sofar, stations):
+            out.append(e)
+            sofar["last"][e.key] = {"value": e.value, "time": e.time.isoformat()}
+    return out
 
 
 def mark(event, state):
@@ -293,6 +380,8 @@ def prune(state, now):
     old = hour_bin(now) - 48
     bz = {k: {h: t for h, t in v.items() if int(h) >= old} for k, v in state.get("blizzard_hours", {}).items()}
     state["blizzard_hours"] = {k: v for k, v in bz.items() if v}
+    recent = (now - timedelta(hours=5)).isoformat()
+    state["murky"] = {k: t for k, v in state.get("murky", {}).items() if (t := [x for x in v if x >= recent])}
     for k in ("gusts", "summary_day"):      # left over from the removed daily summary
         state.pop(k, None)
     day = (now - timedelta(hours=24)).isoformat()
@@ -300,10 +389,14 @@ def prune(state, now):
         state[k] = [t for t in state.get(k, []) if t >= day]
 
 
+def where(s):
+    return s.get("place") or f"{s['name']}, {s['state']}"
+
+
 def render(event, stations, cfg):
     """Post text: headline, details and time, then the raw report. At most 300 characters."""
     ob, s = event.ob, stations[event.ob.id]
-    title = f"{event.head}: {s['name']}, {s['state']} ({ob.id})"
+    title = f"{event.head}: {where(s)} ({'buoy ' if s.get('type') == 'buoy' else ''}{ob.id})"
     when = clock(event.time, s["tz"])
     texts = [f"{title}\n{event.detail + ' at ' if event.detail else 'At '}{when}", f"{title}\nAt {when}", title]
     for head in texts:                  # shorten our own words before touching the report
@@ -315,5 +408,5 @@ def render(event, stations, cfg):
 
 def alt_text(event, stations):
     s = stations[event.ob.id]
-    return (f"Map centered on {s['name']}, {s['state']}, marked {event.label}. {event.head}"
+    return (f"Map centered on {where(s)}, marked {event.label}. {event.head}"
             f"{', ' + event.detail if event.detail else ''}, {clock(event.time, s['tz'])}. Raw report: {event.ob.raw}")

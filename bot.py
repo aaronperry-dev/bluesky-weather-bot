@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan ASOS/AWOS reports and post the notable ones to Bluesky.
+"""Scan ASOS/AWOS and NDBC buoy reports and post the notable ones to Bluesky.
 
   python3 bot.py                          dry run: print what would be posted now
   python3 bot.py --post [--watch 330]     post; keep scanning every 2 min for 330 min
@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import buoys
 import events
 import sources
 from bluesky import Bluesky, LoginError
@@ -30,11 +31,16 @@ def load_stations():
     return json.loads((HERE / "stations.json").read_text())
 
 
+def load_buoys():
+    return json.loads((HERE / "buoys.json").read_text(encoding="utf-8"))
+
+
 def load_config():
     cfg = tomllib.loads((HERE / "config.toml").read_text())
     cfg.setdefault("stations", {})
     cfg.setdefault("states", {})
     cfg["state_of"] = {k: v["state"] for k, v in load_stations().items()}
+    cfg["state_of"].update({k: v["waters"] for k, v in load_buoys().items()})
     return cfg
 
 
@@ -58,11 +64,11 @@ def draw(make, cfg):
         return None
 
 
-def scan(obs, now, cfg, stations, state, send):
+def scan(obs, now, cfg, stations, state, send, extra=()):
     """One pass. `send(text, image, alt)` delivers a post; state only advances after it succeeds."""
     events.prune(state, now)
     p, sent = cfg["posting"], 0
-    found = events.find(obs, now, cfg, state, stations)
+    found = events.find(obs, now, cfg, state, stations, extra)
     for e in found:
         minor = e.kind in p["minor"]
         if sent >= p["max_posts_per_scan"] or len(state["post_times"]) >= p["max_posts_per_day"]:
@@ -120,13 +126,28 @@ def run_live(cfg, stations, post, watch):
         tmp.write_text(text)
         tmp.replace(STATE)
 
+    marine = load_buoys()
+    places, feed = {**stations, **marine}, buoys.Feed(marine, sources._get)
+
+    def at_sea(now):
+        """Buoy events. A problem here must never hold up the airport reports."""
+        if not cfg["buoys"]["enabled"]:
+            return [], ""
+        try:
+            got = feed.update(now, cfg["buoys"]["interval_minutes"])
+            return buoys.find(got, cfg), f", {len({b.id for b in got})} buoys"
+        except Exception as e:
+            print(f"::warning::buoy check failed: {type(e).__name__}: {e}", flush=True)
+            return [], ""
+
     stop, failures, catch_up = time.monotonic() + watch * 60, 0, True
     while True:
         now = datetime.now(timezone.utc)
         try:
             obs, src = sources.current(cfg["region"]["states"], stations, now, catch_up)
-            sent = scan(obs, now, cfg, stations, state, send)
-            print(f"{now:%H:%MZ} {len({o.id for o in obs})} stations from {src}, {sent} post(s)", flush=True)
+            extra, note = at_sea(now)
+            sent = scan(obs, now, cfg, places, state, send, extra)
+            print(f"{now:%H:%MZ} {len({o.id for o in obs})} stations from {src}{note}, {sent} post(s)", flush=True)
             failures, catch_up = 0, False
         except LoginError:
             raise

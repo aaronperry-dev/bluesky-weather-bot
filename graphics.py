@@ -18,6 +18,7 @@ CREDIT = "Extreme Weather Bot (@extremewxbot.bsky.social)"
 WIDTH, HEADER_H, MAP_H, FOOTER_H = 640, 64, 392, 24
 S, OUT = 4, 2
 LAT_SPAN = 1.9               # degrees of latitude shown; map_height_degrees in config.toml overrides it
+OCEAN_SPAN = 4.5             # the offshore background is coarse, so never zoom in closer than this on it
 MAX_BYTES = 950_000          # Bluesky's image limit is 1 MB
 
 COUNTY, STATE, ROAD = (140, 140, 140, 120), (100, 100, 104), (150, 112, 92)
@@ -27,14 +28,16 @@ FOOTER_BG, FOOTER_TEXT = (244, 245, 247), (105, 110, 120)
 
 SKIP_TOWNS = {"The Bronx", "Bronx", "Brooklyn", "Queens", "Manhattan", "Staten Island"}
 GUSTS = [(50, (240, 160, 30)), (58, (232, 97, 28)), (65, (205, 33, 42)), (75, (178, 32, 140)), (100, (96, 40, 160))]
-COLORS = {"blizzard": (214, 60, 130), "blizzard_ob": (214, 60, 130), "thundersnow": (124, 58, 190),
+WAVES = [(0, (20, 125, 150)), (25, (24, 90, 170)), (35, (90, 50, 165))]          # ft
+COLORS = {"thunder_ice": (150, 50, 170), "volcanic_ash": (88, 88, 96), "smoke": (128, 92, 66), "dust_storm": (182, 112, 40),
+          "blizzard": (214, 60, 130), "blizzard_ob": (214, 60, 130), "thundersnow": (124, 58, 190),
           "snow_rate": (70, 90, 205), "heavy_snow": (70, 90, 205), "ice": (150, 50, 170), "tornado": (205, 20, 30),
           "hail": (30, 140, 90), "heavy_rain": (20, 125, 70), "low_pressure": (95, 75, 60),
           "pressure_change": (95, 75, 60), "cold": (30, 100, 200), "wind_chill": (30, 100, 200), "heat": (200, 40, 40)}
 
 
-def gust_color(kt):
-    return next((c for lo, c in reversed(GUSTS) if kt >= lo), GUSTS[0][1])
+def gust_color(kt, scale=GUSTS):
+    return next((c for lo, c in reversed(scale) if kt >= lo), scale[0][1])
 
 
 @lru_cache(None)
@@ -147,6 +150,20 @@ def region_for(lon, lat):
     raise ValueError(f"no basemap at {lat}, {lon}")
 
 
+def offshore_view(lon, lat):
+    """(degrees of latitude to show, region, its details): wide enough that a known town is in view."""
+    cos, wide = math.cos(math.radians(lat)), WIDTH / MAP_H
+    need = min(max(abs(t[2] - lat), abs(t[1] - lon) * cos / wide) for t in data("towns_ocean.json"))
+    span = max(LAT_SPAN, 2.5 * need)
+    m = data("meta.json")["regions"]
+    for name in ("conus", "ak", "hi"):
+        r, dlon = m[name], span * wide / cos
+        if span <= OCEAN_SPAN and r["west"] <= lon - dlon / 2 and lon + dlon / 2 <= r["east"] \
+                and r["south"] <= lat - span / 2 and lat + span / 2 <= r["north"]:
+            return span, name, r
+    return min(max(span, OCEAN_SPAN), 24), "ocean", m["ocean"]
+
+
 def pill(d, x, y, text, color, f, taken, size, r):
     """Value label in the event color, above the marker, or below or beside it near an edge."""
     b = d.textbbox((0, 0), text, font=f, anchor="mm")
@@ -164,13 +181,15 @@ def location_map(station, title, value, color, facts, right):
     """Map centered on one station. station: dict with name, lat, lon."""
     lat, lon = station["lat"], station["lon"]
     lon = lon - 360 if lon > 0 else lon
-    name, m = region_for(lon, lat)
+    marine = "waters" in station         # buoys and coastal stations
+    span, name, m = offshore_view(lon, lat) if marine else (LAT_SPAN, *region_for(lon, lat))
+    wide = span > OCEAN_SPAN - .01       # too much ground for counties and highways
     W, H = size = WIDTH * S, MAP_H * S
     cos = math.cos(math.radians(lat))
-    dlon = LAT_SPAN * WIDTH / MAP_H / cos
-    west, north = lon - dlon / 2, lat + LAT_SPAN / 2
-    east, south = west + dlon, north - LAT_SPAN
-    xy = lambda p: ((p[0] - west) / dlon * W, (north - p[1]) / LAT_SPAN * H)
+    dlon = span * WIDTH / MAP_H / cos
+    west, north = lon - dlon / 2, lat + span / 2
+    east, south = west + dlon, north - span
+    xy = lambda p: ((p[0] - west) / dlon * W, (north - p[1]) / span * H)
     seen = lambda ln: max(p[0] for p in ln) >= west and min(p[0] for p in ln) <= east \
         and max(p[1] for p in ln) >= south and min(p[1] for p in ln) <= north
 
@@ -181,7 +200,7 @@ def location_map(station, title, value, color, facts, right):
     lines = data("lines.json")
     layer = Image.new("RGBA", size)
     ld = ImageDraw.Draw(layer)
-    for ln in lines["county"]:
+    for ln in [] if wide else lines["county"]:
         if seen(ln):
             ld.line([xy(p) for p in ln], fill=COUNTY, width=S)
     img.paste(layer, (0, 0), layer)
@@ -191,7 +210,7 @@ def location_map(station, title, value, color, facts, right):
             if seen(ln):
                 d.line([xy(p) for p in ln], fill=STATE, width=int(width * S), joint="curve")
     roads = {}
-    for route, parts in lines["interstate"].items():
+    for route, parts in ({} if wide else lines["interstate"]).items():
         for ln in parts:
             if seen(ln):
                 pts = [xy(p) for p in ln]
@@ -208,11 +227,11 @@ def location_map(station, title, value, color, facts, right):
     dots = [(x, y)]
 
     def towns(lo, hi, limit):
-        for town, tlon, tlat, pop in data("towns.json"):
+        for town, tlon, tlat, pop in data("towns_ocean.json" if marine and name == "ocean" else "towns.json"):
             if len(dots) > limit or pop < lo:
                 break
             if pop >= hi or not (west < tlon < east and south < tlat < north) or town in SKIP_TOWNS \
-                    or town.lower() in station["name"].lower():
+                    or (not marine and town.lower() in station["name"].lower()):
                 continue
             tx, ty = xy((tlon, tlat))
             if min(math.hypot(tx - a, ty - b) for a, b in dots) < 42 * S:
@@ -247,13 +266,14 @@ def location_map(station, title, value, color, facts, right):
     d.text(home[:2], station["name"], font=bold, fill=TEXT, anchor=home[2], stroke_width=int(1.3 * S), stroke_fill=HALO)
 
     per_px = dlon * 69.17 * cos / W
-    miles = max(n for n in (1, 2, 5, 10, 25, 50, 100) if n / per_px <= 110 * S)
+    miles = max(n for n in (1, 2, 5, 10, 25, 50, 100, 200, 500) if n / per_px <= 110 * S)
     return frame(img, title, color, right, facts, miles / per_px, miles)
 
 
 def event_image(event, stations, clock):
     """(jpeg bytes, width, height) for one event."""
     ob, s = event.ob, stations[event.ob.id]
-    color = gust_color(event.value) if event.kind == "gust" else COLORS[event.kind]
-    facts = [("STATION", f"{s['name']}, {s['state']}"), ("OBSERVED", clock)] + event.facts
+    color = gust_color(event.value) if event.kind in ("gust", "marine_gust") else \
+        gust_color(event.value, WAVES) if event.kind == "waves" else COLORS[event.kind]
+    facts = [("BUOY" if s.get("type") == "buoy" else "STATION", s.get("place") or f"{s['name']}, {s['state']}"), ("OBSERVED", clock)] + event.facts
     return location_map(s, event.head[0].upper() + event.head[1:], event.label, color, facts, ob.icao or ob.id)
