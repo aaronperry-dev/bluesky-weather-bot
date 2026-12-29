@@ -126,7 +126,8 @@ def detect(ob, cfg):
 
     if on("blizzard") and ev["blizzard"]["post_first_ob"] and blizzard_ob(ob, cfg):
         text, facts = _storm(ob)
-        add("blizzard_ob", 1, "Blizzard criteria met", "Blizzard criteria", text, facts)
+        # "Conditions" is one report. "Criteria met" is kept for 3 hours or more, in blizzard_runs().
+        add("blizzard_ob", 1, "Blizzard conditions", "Blizzard conditions", text, facts)
 
     if on("tornado"):
         m = re.search(r"\b(TORNADO|WATERSPOUT|FUNNEL CLOUD)\b", ob.remarks)
@@ -262,7 +263,7 @@ def blizzard_runs(obs, cfg, state):
         n = int((ob.time - start).total_seconds() // 3600)
         if n >= b["verify_hours"]:
             text, facts = _storm(ob)
-            out.append(Event("blizzard", ob, n, ob.time, f"Verified blizzard, {n}+ hours", "Blizzard",
+            out.append(Event("blizzard", ob, n, ob.time, f"Blizzard criteria met, {n}+ hours", "Blizzard criteria met",
                              f"Since {start:%H%M}Z. Latest: {text}", facts))
     return out
 
@@ -351,7 +352,7 @@ def find(obs, now, cfg, state, stations, extra=()):
             best[e.key] = e
     new = [e for e in best.values() if fresh(e, cfg, state, stations)]
     new = [e for e in new if e.kind not in ("cold", "heat", "wind_chill") or temp_ok(e.ob, obs, cfg, stations)]
-    # A verified blizzard says everything these would.
+    # A blizzard that has met the 3-hour criteria says everything these would.
     verified = {e.ob.id for e in new if e.kind == "blizzard"}
     bz_ob = {e.ob.id for e in new if e.kind == "blizzard_ob"} | verified
     new = [e for e in new if not (e.kind == "blizzard_ob" and e.ob.id in verified)

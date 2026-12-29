@@ -37,7 +37,7 @@ Defaults, all in `config.toml`:
 | Event | Posts when | Posts again |
 |---|---|---|
 | Wind gust | 58 mph / 50 kt (gust or PK WND); 69 mph / 60 kt in Alaska; 74 mph / 64 kt at MWN | 5 kt (6 mph) higher, or after 12 h |
-| Blizzard | first qualifying report, then verified at 3 h | every 3 h more |
+| Blizzard | "Blizzard conditions" at the first qualifying report, "Blizzard criteria met" once it has lasted 3 h | every 3 h more |
 | Tornado, waterspout, funnel cloud | any report | after 2 h |
 | Hail | GR | after 3 h |
 | Thunder with sleet or freezing rain | TS with PL or FZRA, 40F or colder | after 6 h |
@@ -56,7 +56,7 @@ Defaults, all in `config.toml`:
 | Cold / wind chill / heat | -25F / -45F / 112F; Alaska -50F / -65F; northern states 100F heat | 5 / 10 / 2 degrees, or after 18 h |
 
 **Blizzard rule.** Wind or gust of 35 mph or more, visibility 1/4 mi or less, and SN/BLSN/SG (DRSN does not count).
-Verified means a qualifying report in every clock hour and at least 3 hours from first to last. That is stricter than the
+One such report is posted as "Blizzard conditions". "Blizzard criteria met" needs a qualifying report in every clock hour and at least 3 hours from first to last. That is stricter than the
 New England Blizzard Atlas, which counts 3 consecutive clock hours. It is an automated check, not NWS verification.
 AWOS sites without a present-weather sensor cannot trigger it.
 
